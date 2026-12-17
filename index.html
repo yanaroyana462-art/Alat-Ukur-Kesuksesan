@@ -11,6 +11,20 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <section class="welcome-screen" id="welcome-screen" aria-labelledby="welcome-title">
+    <div class="welcome-card">
+      <img class="welcome-logo" src="logo.svg" alt="Logo Alat Ukur Kesuksesan">
+      <p class="welcome-eyebrow">Selamat datang di</p>
+      <h1 class="welcome-title" id="welcome-title">Alat Ukur Kesuksesan</h1>
+      <p class="welcome-subtitle">Memantaskan Diri</p>
+      <p class="welcome-description">Mulai perjalanan mengenali diri, memantaskan karakter, dan membangun kebiasaan baik.</p>
+      <button type="button" class="welcome-enter" id="welcome-enter">
+        Masuk ke Aplikasi
+        <span aria-hidden="true">→</span>
+      </button>
+    </div>
+  </section>
+
   <header class="app-header">
     <div class="header-inner">
       <button type="button" class="brand-btn" id="btn-home">
@@ -47,5 +61,11 @@
 
   
   <script src="app.js" defer></script>
+  <script>
+    document.getElementById('welcome-enter').addEventListener('click', () => {
+      document.body.classList.add('app-entered');
+      document.getElementById('welcome-screen').setAttribute('aria-hidden', 'true');
+    });
+  </script>
 </body>
 </html>

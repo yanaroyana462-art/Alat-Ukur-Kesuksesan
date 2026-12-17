@@ -63,6 +63,95 @@
       transition: background-color 0.2s ease, color 0.2s ease;
     }
 
+    body:not(.app-entered) .app-header,
+    body:not(.app-entered) .main-container {
+      display: none;
+    }
+
+    .welcome-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: grid;
+      place-items: center;
+      overflow-y: auto;
+      padding: 2rem 1rem;
+      background:
+        radial-gradient(circle at 15% 20%, rgba(201, 138, 27, 0.18), transparent 28rem),
+        radial-gradient(circle at 85% 80%, rgba(14, 107, 79, 0.16), transparent 32rem),
+        var(--bg);
+    }
+
+    body.app-entered .welcome-screen {
+      display: none;
+    }
+
+    .welcome-card {
+      width: min(100%, 35rem);
+      padding: clamp(2rem, 7vw, 3.5rem);
+      text-align: center;
+      border: 1px solid var(--line);
+      border-radius: 1.5rem;
+      background: color-mix(in srgb, var(--surface) 94%, transparent);
+      box-shadow: var(--shadow);
+    }
+
+    .welcome-logo {
+      display: block;
+      width: clamp(7rem, 24vw, 10rem);
+      height: auto;
+      margin: 0 auto 1.25rem;
+    }
+
+    .welcome-eyebrow {
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    .welcome-title {
+      margin-top: 0.35rem;
+      font-family: 'Fraunces', Georgia, serif;
+      font-size: clamp(2rem, 8vw, 3.25rem);
+      line-height: 1.05;
+    }
+
+    .welcome-subtitle {
+      margin-top: 0.5rem;
+      color: var(--primary);
+      font-family: 'Fraunces', Georgia, serif;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .welcome-description {
+      max-width: 28rem;
+      margin: 1.15rem auto 1.5rem;
+      color: var(--muted);
+    }
+
+    .welcome-enter {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.7rem;
+      min-height: 3.1rem;
+      padding: 0.75rem 1.35rem;
+      border-radius: 999px;
+      background: var(--primary);
+      color: var(--primary-ink);
+      font-weight: 800;
+      box-shadow: 0 8px 20px rgba(14, 107, 79, 0.22);
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+
+    .welcome-enter:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.05);
+    }
+
     button, input, textarea, select {
       font-family: inherit;
       font-size: inherit;
