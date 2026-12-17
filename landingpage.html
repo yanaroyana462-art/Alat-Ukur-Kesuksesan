@@ -1,0 +1,1618 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Alat Ukur Kesuksesan — Memantaskan Diri | KaffahMedia</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f6f1e7;
+      --bg-header: rgba(246, 241, 231, 0.96);
+      --surface: #fffdf8;
+      --surface2: #efe7d7;
+      --ink: #1e2a24;
+      --muted: #5b6a60;
+      --line: #e2d8c4;
+      --primary: #0e6b4f;
+      --primary-hover: #0a553e;
+      --primary-ink: #ffffff;
+      --primary-soft: #dcefe4;
+      --primary-soft-alt: rgba(220, 239, 228, 0.55);
+      --accent: #c98a1b;
+      --accent-soft: #f7e8c8;
+      --shadow: 0 14px 36px rgba(62, 48, 20, 0.10);
+      --shadow-sm: 0 4px 16px rgba(62, 48, 20, 0.07);
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+    }
+
+    body.theme-dark {
+      --bg: #121a16;
+      --bg-header: rgba(18, 26, 22, 0.96);
+      --surface: #1b2620;
+      --surface2: #24322a;
+      --ink: #eef3ec;
+      --muted: #a7b5aa;
+      --line: #33443a;
+      --primary: #2fae82;
+      --primary-hover: #3dc294;
+      --primary-ink: #0b1712;
+      --primary-soft: #1e3d30;
+      --primary-soft-alt: rgba(30, 61, 48, 0.55);
+      --accent: #e0aa3e;
+      --accent-soft: #3d321c;
+      --shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+      --shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.30);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg);
+      color: var(--ink);
+      line-height: 1.6;
+      min-height: 100vh;
+      overflow-x: clip;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    button, a {
+      font-family: inherit;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .font-display {
+      font-family: 'Fraunces', Georgia, serif;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Header */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background-color: var(--bg-header);
+      border-bottom: 1px solid var(--line);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .nav-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 68px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .brand-mark {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: var(--primary);
+      color: var(--primary-ink);
+      display: grid;
+      place-items: center;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .brand-title {
+      font-family: 'Fraunces', Georgia, serif;
+      font-weight: 700;
+      font-size: 1.05rem;
+      line-height: 1.15;
+      color: var(--ink);
+    }
+
+    .brand-sub {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.02em;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .nav-links a {
+      transition: color 0.15s ease;
+    }
+
+    .nav-links a:hover {
+      color: var(--primary);
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .menu-btn {
+      display: none;
+    }
+
+    .mobile-menu {
+      display: none;
+      border-top: 1px solid var(--line);
+      background: var(--surface);
+      padding: 12px 20px 18px;
+    }
+
+    .mobile-menu.open {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .mobile-menu a {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--ink);
+      padding: 6px 0;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 20px;
+      border-radius: 12px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: var(--primary-ink);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--ink);
+      border-color: var(--line);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .btn-sm {
+      padding: 9px 14px;
+      font-size: 0.85rem;
+      border-radius: 10px;
+    }
+
+    /* Hero */
+    .hero {
+      padding: 58px 0 64px;
+      position: relative;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 44px;
+      align-items: center;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-size: 0.8rem;
+      font-weight: 700;
+      margin-bottom: 18px;
+    }
+
+    .hero h1 {
+      font-family: 'Fraunces', Georgia, serif;
+      font-size: clamp(2.1rem, 4.2vw, 3.25rem);
+      line-height: 1.12;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 18px;
+      color: var(--ink);
+    }
+
+    .hero h1 span {
+      color: var(--primary);
+    }
+
+    .hero-desc {
+      font-size: 1.05rem;
+      color: var(--muted);
+      max-width: 540px;
+      margin-bottom: 28px;
+    }
+
+    .hero-cta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 30px;
+    }
+
+    .hero-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      max-width: 480px;
+      padding-top: 22px;
+      border-top: 1px solid var(--line);
+    }
+
+    .stat-num {
+      font-family: 'Fraunces', Georgia, serif;
+      font-size: 1.65rem;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.15;
+    }
+
+    .stat-label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 600;
+      margin-top: 2px;
+    }
+
+    /* Hero Preview Card */
+    .preview-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      box-shadow: var(--shadow);
+      position: relative;
+    }
+
+    .preview-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .preview-badge {
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .preview-title {
+      font-family: 'Fraunces', Georgia, serif;
+      font-size: 1.12rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .preview-sub {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    .mini-meter {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .meter-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .meter-label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .meter-val {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .meter-bar {
+      grid-column: 1 / -1;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--surface2);
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--primary);
+    }
+
+    .meter-fill.accent {
+      background: var(--accent);
+    }
+
+    .mini-days {
+      border-top: 1px dashed var(--line);
+      padding-top: 14px;
+    }
+
+    .mini-days-label {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 10px;
+    }
+
+    .day-pills {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+    }
+
+    .day-pill {
+      text-align: center;
+      padding: 8px 0;
+      border-radius: 10px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: var(--surface2);
+      color: var(--muted);
+    }
+
+    .day-pill.done {
+      background: var(--primary);
+      color: var(--primary-ink);
+    }
+
+    .day-pill.active {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid var(--primary);
+    }
+
+    .preview-note {
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--primary-soft-alt);
+      font-size: 0.78rem;
+      color: var(--ink);
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+    }
+
+    /* Sections */
+    .section {
+      padding: 64px 0;
+    }
+
+    .section-alt {
+      background: var(--surface);
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .section-head {
+      max-width: 640px;
+      margin: 0 auto 38px;
+      text-align: center;
+    }
+
+    .section-kicker {
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--primary);
+      margin-bottom: 8px;
+    }
+
+    .section-head h2 {
+      font-family: 'Fraunces', Georgia, serif;
+      font-size: clamp(1.65rem, 3vw, 2.25rem);
+      line-height: 1.2;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .section-head p {
+      color: var(--muted);
+      font-size: 0.96rem;
+    }
+
+    /* Benefits Grid */
+    .benefits-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 22px;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.18s ease, border-color 0.18s ease;
+    }
+
+    .section-alt .card {
+      background: var(--bg);
+    }
+
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: var(--primary);
+    }
+
+    .card-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      display: grid;
+      place-items: center;
+      margin-bottom: 14px;
+    }
+
+    .card h3 {
+      font-size: 1.02rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .card p {
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    /* Function Tabs */
+    .tabs {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      padding: 11px 20px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-ink);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .feature-item {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+    }
+
+    .feature-num {
+      flex-shrink: 0;
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      display: grid;
+      place-items: center;
+      font-size: 0.82rem;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+
+    .feature-item h3 {
+      font-size: 0.96rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .feature-item p {
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    /* Topics Grid */
+    .topics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .topic-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 18px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .topic-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .topic-name {
+      font-family: 'Fraunces', Georgia, serif;
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .topic-count {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      white-space: nowrap;
+    }
+
+    .topic-desc {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    /* Steps */
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .step-card {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 24px;
+    }
+
+    .step-badge {
+      display: inline-block;
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    .step-card h3 {
+      font-family: 'Fraunces', Georgia, serif;
+      font-size: 1.15rem;
+      margin-bottom: 8px;
+    }
+
+    .step-card p {
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    /* FAQ */
+    .faq-list {
+      max-width: 780px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .faq-item {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .faq-q {
+      width: 100%;
+      text-align: left;
+      padding: 18px 20px;
+      background: transparent;
+      border: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    .faq-q:hover {
+      color: var(--primary);
+    }
+
+    .faq-icon {
+      flex-shrink: 0;
+      transition: transform 0.2s ease;
+      color: var(--primary);
+    }
+
+    .faq-item.open .faq-icon {
+      transform: rotate(180deg);
+    }
+
+    .faq-a {
+      display: none;
+      padding: 0 20px 18px;
+      font-size: 0.9rem;
+      color: var(--muted);
+      line-height: 1.65;
+    }
+
+    .faq-item.open .faq-a {
+      display: block;
+    }
+
+    /* Contact / CTA */
+    .cta-box {
+      background: linear-gradient(135deg, #0e6b4f 0%, #094a36 100%);
+      color: #ffffff;
+      border-radius: 24px;
+      padding: 44px 36px;
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 32px;
+      align-items: center;
+      box-shadow: var(--shadow);
+    }
+
+    .cta-box h2 {
+      font-family: 'Fraunces', Georgia, serif;
+      font-size: clamp(1.65rem, 3vw, 2.2rem);
+      line-height: 1.2;
+      margin-bottom: 12px;
+      color: #ffffff;
+    }
+
+    .cta-box p {
+      color: rgba(255, 255, 255, 0.86);
+      font-size: 0.96rem;
+      max-width: 520px;
+    }
+
+    .contact-panel {
+      background: rgba(255, 255, 255, 0.10);
+      border: 1px solid rgba(255, 255, 255, 0.20);
+      border-radius: 18px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .contact-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .contact-label {
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: rgba(255, 255, 255, 0.72);
+      font-weight: 700;
+    }
+
+    .contact-value {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: #ffffff;
+      word-break: break-word;
+    }
+
+    .btn-light {
+      background: #ffffff;
+      color: #0e6b4f;
+      font-weight: 800;
+    }
+
+    .btn-light:hover {
+      background: #f6f1e7;
+    }
+
+    .btn-ghost-light {
+      background: transparent;
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.42);
+    }
+
+    .btn-ghost-light:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    /* Footer */
+    .site-footer {
+      padding: 28px 0 40px;
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .site-footer a {
+      color: var(--primary);
+      font-weight: 700;
+    }
+
+    .site-footer a:hover {
+      text-decoration: underline;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--ink);
+      color: var(--bg);
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      box-shadow: var(--shadow);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 100;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Responsive */
+    @media (max-width: 960px) {
+      .hero-grid,
+      .cta-box {
+        grid-template-columns: 1fr;
+      }
+
+      .benefits-grid,
+      .steps-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .topics-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 720px) {
+      .nav-links {
+        display: none;
+      }
+
+      .menu-btn {
+        display: grid;
+      }
+
+      .nav-cta-desktop {
+        display: none;
+      }
+
+      .hero {
+        padding: 36px 0 44px;
+      }
+
+      .section {
+        padding: 46px 0;
+      }
+
+      .benefits-grid,
+      .tab-panel.active,
+      .steps-grid,
+      .topics-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .cta-box {
+        padding: 28px 22px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-wrap">
+      <a href="#beranda" class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 20V10"/>
+            <path d="M18 20V4"/>
+            <path d="M6 20v-4"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">Alat Ukur Kesuksesan</div>
+          <div class="brand-sub">Memantaskan Diri</div>
+        </div>
+      </a>
+
+      <nav class="nav-links" aria-label="Navigasi utama">
+        <a href="#manfaat">Manfaat</a>
+        <a href="#fungsi">Fungsi</a>
+        <a href="#program">Program 7 Hari</a>
+        <a href="#faq">FAQ</a>
+        <a href="#kontak">Kontak</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button type="button" class="icon-btn" id="btn-theme" aria-label="Ganti tema tampilan"></button>
+        <a href="https://alat-ukur-kesuksesan.vercel.app/" class="btn btn-primary btn-sm nav-cta-desktop">Mulai perjalanan</a>
+        <button type="button" class="icon-btn menu-btn" id="btn-menu" aria-label="Buka menu navigasi" aria-expanded="false">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M4 7h16M4 12h16M4 17h16"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-menu" id="mobile-menu">
+      <a href="#manfaat">Manfaat</a>
+      <a href="#fungsi">Fungsi</a>
+      <a href="#program">Program 7 Hari</a>
+      <a href="#faq">FAQ</a>
+      <a href="#kontak">Kontak</a>
+      <a href="https://wa.me/6285794506290?text=Assalamu'alaikum%20KaffahMedia%2C%20saya%20ingin%20tanya%20tentang%20aplikasi%20Alat%20Ukur%20Kesuksesan." target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="margin-top:4px;">Chat WhatsApp</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero -->
+    <section class="hero" id="beranda">
+      <div class="container hero-grid">
+        <div>
+          <div class="pill">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            Aplikasi Refleksi &amp; Evaluasi Diri Mandiri
+          </div>
+          <h1>Pantaskan diri, ukur arah hidup, dan bangun kebiasaan <span>7 hari</span>.</h1>
+          <p class="hero-desc">
+            Alat Ukur Kesuksesan membantu Anda memetakan kondisi karakter, mental, kemandirian, hingga akar persoalan hidup — lalu menuntunnya menjadi langkah nyata harian yang tenang, terukur, dan berbasis doa.
+          </p>
+          <div class="hero-cta">
+            <a href="https://wa.me/6285794506290?text=Assalamu'alaikum%20KaffahMedia%2C%20saya%20tertarik%20menggunakan%20aplikasi%20Alat%20Ukur%20Kesuksesan." target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+              Tanya &amp; Dapatkan via WhatsApp
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </a>
+            <a href="https://alat-ukur-kesuksesan.vercel.app/" class="btn btn-secondary">Mulai perjalanan</a>
+          </div>
+          <div class="hero-stats">
+            <div>
+              <div class="stat-num">6 Modul</div>
+              <div class="stat-label">Alat ukur skala 1–10</div>
+            </div>
+            <div>
+              <div class="stat-num">8 Topik</div>
+              <div class="stat-label">Program refleksi 7 hari</div>
+            </div>
+            <div>
+              <div class="stat-num">26 Cabang</div>
+              <div class="stat-label">Alur pertanyaan relevan</div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="preview-card" aria-label="Ilustrasi tampilan aplikasi">
+          <div class="preview-top">
+            <span style="font-size:0.78rem;font-weight:700;color:var(--muted);">Pratinjau Alur Evaluasi</span>
+            <span class="preview-badge">Skala 1–10</span>
+          </div>
+          <div class="preview-title">Ringkasan Memantaskan Diri</div>
+          <div class="preview-sub">Contoh gambaran skor &amp; ritme harian di dalam aplikasi.</div>
+
+          <div class="mini-meter">
+            <div class="meter-row">
+              <span class="meter-label">Karakter Orang Sukses (17 indikator)</span>
+              <span class="meter-val">7.4 / 10</span>
+              <div class="meter-bar"><div class="meter-fill" style="width:74%;"></div></div>
+            </div>
+            <div class="meter-row">
+              <span class="meter-label">Kemandirian Harian (9 indikator)</span>
+              <span class="meter-val">8.1 / 10</span>
+              <div class="meter-bar"><div class="meter-fill" style="width:81%;"></div></div>
+            </div>
+            <div class="meter-row">
+              <span class="meter-label">Thermostat Mental &amp; Sifat 20</span>
+              <span class="meter-val">Prioritas</span>
+              <div class="meter-bar"><div class="meter-fill accent" style="width:58%;"></div></div>
+            </div>
+          </div>
+
+          <div class="mini-days">
+            <div class="mini-days-label">Ritme Program 7 Hari</div>
+            <div class="day-pills">
+              <div class="day-pill done">H1</div>
+              <div class="day-pill done">H2</div>
+              <div class="day-pill active">H3</div>
+              <div class="day-pill">H4</div>
+              <div class="day-pill">H5</div>
+              <div class="day-pill">H6</div>
+              <div class="day-pill">H7</div>
+            </div>
+          </div>
+
+          <div class="preview-note">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:2px;"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span><strong>Privat di perangkat Anda:</strong> refleksi akhir &amp; muhasabah dosa tidak disimpan atau dikirim ke server mana pun.</span>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Manfaat -->
+    <section class="section section-alt" id="manfaat">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">Manfaat Utama</div>
+          <h2>Bukan sekadar mengisi kuesioner, tapi menemani perubahan</h2>
+          <p>Dirancang dengan bahasa yang tenang, tidak menghakimi, dan langsung mengarah pada perbaikan yang bisa dikerjakan hari ini.</p>
+        </div>
+
+        <div class="benefits-grid">
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m10 15 2-6 2 6"/></svg>
+            </div>
+            <h3>Akar masalah lebih jernih</h3>
+            <p>Pertanyaan bercabang membantu Anda memisahkan gejala di permukaan dari kebiasaan atau sikap hati yang perlu dibenahi.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+            </div>
+            <h3>Evaluasi terukur &amp; objektif</h3>
+            <p>Skala 1–10 merangkum kekuatan dan titik lemah Anda secara otomatis, lengkap dengan 3 prioritas perbaikan utama.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+            </div>
+            <h3>Langkah 7 hari yang realistis</h3>
+            <p>Setiap hari berisi langkah amalan dan muhasabah berbeda yang terbuka bertahap mengikuti tanggal agar perubahan benar-benar dijalani.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+            </div>
+            <h3>Doa &amp; dalil tertata rapi</h3>
+            <p>Dilengkapi bacaan doa dan rujukan yang telah dirapikan, termasuk pemisahan jelas antara Sayyidul Istighfar dan Doa Nabi Yunus.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </div>
+            <h3>Menjaga privasi penuh</h3>
+            <p>Data disimpan di browser perangkat sendiri tanpa pendaftaran akun. Catatan dosa dan refleksi sensitif hanya ada selama halaman terbuka.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg>
+            </div>
+            <h3>Ringan &amp; nyaman di mata</h3>
+            <p>Satu file HTML mandiri yang cepat dibuka di HP maupun komputer, mendukung mode terang dan mode gelap, serta bebas iklan.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Fungsi -->
+    <section class="section" id="fungsi">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">Fungsi Aplikasi</div>
+          <h2>Dua mode kerja yang saling melengkapi</h2>
+          <p>Pilih tab di bawah untuk melihat rincian fitur di dalam Alat Ukur Lengkap dan Program Refleksi 7 Hari.</p>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="Kategori fungsi aplikasi">
+          <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="ukur">Alat Ukur Lengkap (6 Modul)</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="harian">Program Refleksi 7 Hari</button>
+        </div>
+
+        <div class="tab-panel active" id="panel-ukur" role="tabpanel">
+          <div class="feature-item">
+            <div class="feature-num">1</div>
+            <div>
+              <h3>Karakter Perilaku Orang Sukses</h3>
+              <p>Menilai 17 indikator kebiasaan positif (percaya diri, komitmen, disiplin, amanah, syukur, sabar, hingga pembelajar) dengan skala 1–10.</p>
+            </div>
+          </div>
+          <div class="feature-item">
+            <div class="feature-num">2</div>
+            <div>
+              <h3>Karakter Perilaku Orang Gagal</h3>
+              <p>Memetakan 17 indikator penghambat (menunda, mengeluh, khawatir, beralasan, iri, pemarah, dan lainnya) agar lebih mudah diwaspadai.</p>
+            </div>
+          </div>
+          <div class="feature-item">
+            <div class="feature-num">3</div>
+            <div>
+              <h3>Thermostat Mental (Level 1–3)</h3>
+              <p>Mengukur kepekaan batin terhadap malu/gengsi (Level 1), tekanan diremehkan/didzolimi (Level 2), serta sikap egois/merasa hebat (Level 3).</p>
+            </div>
+          </div>
+          <div class="feature-item">
+            <div class="feature-num">4</div>
+            <div>
+              <h3>Kemandirian Sehari-hari</h3>
+              <p>Evaluasi 9 aktivitas kemandirian dasar mulai dari merapikan tempat tidur, mencuci piring, memasak, hingga memperbaiki kebocoran rumah.</p>
+            </div>
+          </div>
+          <div class="feature-item">
+            <div class="feature-num">5</div>
+            <div>
+              <h3>Sifat 20 &amp; Terbawa Fakta</h3>
+              <p>Menilai 20 pola reaksi emosi harian serta 6 daftar periksa "Terbawa Fakta" (ekonomi lesu, dolar naik, hujan sepi, hingga situasi krisis).</p>
+            </div>
+          </div>
+          <div class="feature-item">
+            <div class="feature-num">6</div>
+            <div>
+              <h3>Ringkasan Skor, Salin &amp; Cetak PDF</h3>
+              <p>Menghitung rata-rata tiap modul secara langsung, menampilkan 3 prioritas perbaikan, menyalin ringkasan teks, serta mencetak ke PDF. Bagian muhasabah dosa dijaga privat dan tidak ikut disimpan.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-panel" id="panel-harian" role="tabpanel">
+          <div class="feature-item">
+            <div class="feature-num">1</div>
+            <div>
+              <h3>Pertanyaan Reflektif Bercabang</h3>
+              <p>Setiap topik memiliki beberapa cabang masalah spesifik sehingga pengguna diarahkan langsung ke pertanyaan yang paling dekat dengan kondisinya.</p>
+            </div>
+          </div>
+          <div class="feature-item">
+            <div class="feature-num">2</div>
+            <div>
+              <h3>Hasil Bacaan Utuh</h3>
+              <p>Seluruh jawaban pengguna diolah dan ditampilkan secara utuh tanpa ada analisis di bagian tengah yang terpotong.</p>
+            </div>
+          </div>
+          <div class="feature-item">
+            <div class="feature-num">3</div>
+            <div>
+              <h3>Buka Hari Bertahap Sesuai Tanggal</h3>
+              <p>Hari ke-1 sampai ke-7 terbuka satu per satu mengikuti tanggal kalender agar pengguna fokus menjalani proses, bukan sekadar mencentang cepat.</p>
+            </div>
+          </div>
+          <div class="feature-item">
+            <div class="feature-num">4</div>
+            <div>
+              <h3>Langkah Harian Relevan &amp; Tidak Berulang</h3>
+              <p>Setiap hari memuat 4 centang amalan, langkah praktis, muhasabah, dan komitmen yang berbeda — dan otomatis menyesuaikan jawaban pengguna.</p>
+            </div>
+          </div>
+          <div class="feature-item">
+            <div class="feature-num">5</div>
+            <div>
+              <h3>Riwayat Perjalanan Tersimpan Rapi</h3>
+              <p>Perjalanan kosong tidak akan menimpa data lama. Perjalanan sebelumnya bisa dibuka kembali atau dihapus dengan dialog konfirmasi yang aman.</p>
+            </div>
+          </div>
+          <div class="feature-item">
+            <div class="feature-num">6</div>
+            <div>
+              <h3>Umpan Balik Simpan yang Jelas</h3>
+              <p>Jika penyimpanan browser dibatasi, aplikasi memberi peringatan jujur sehingga pengguna tahu status datanya dan tidak mendapat pesan berhasil palsu.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8 Topik Program 7 Hari -->
+    <section class="section section-alt" id="program">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">Program 7 Hari Aktif</div>
+          <h2>8 topik kehidupan, 26 cabang refleksi</h2>
+          <p>Semua topik yang sebelumnya menunggu kini aktif dan dilengkapi pertanyaan, doa, serta rencana 7 hari yang relevan.</p>
+        </div>
+
+        <div class="topics-grid">
+          <div class="topic-card">
+            <div class="topic-top">
+              <span class="topic-name">Ekonomi</span>
+              <span class="topic-count">5 cabang</span>
+            </div>
+            <p class="topic-desc">Penghasilan macet, pengeluaran bocor, mentalitas rezeki, tekanan tanggungan, dan muhasabah hak orang lain.</p>
+          </div>
+
+          <div class="topic-card">
+            <div class="topic-top">
+              <span class="topic-name">Usaha</span>
+              <span class="topic-count">3 cabang</span>
+            </div>
+            <p class="topic-desc">Sepi pembeli, terbawa fakta kondisi pasar, konsistensi disiplin ikhtiar, dan layanan pelanggan.</p>
+          </div>
+
+          <div class="topic-card">
+            <div class="topic-top">
+              <span class="topic-name">Rumah Tangga</span>
+              <span class="topic-count">3 cabang</span>
+            </div>
+            <p class="topic-desc">Komunikasi yang memanas, pembagian peran &amp; kemandirian rumah, serta menjaga ketenangan hati pasangan.</p>
+          </div>
+
+          <div class="topic-card">
+            <div class="topic-top">
+              <span class="topic-name">Anak</span>
+              <span class="topic-count">3 cabang</span>
+            </div>
+            <p class="topic-desc">Kesabaran saat mendampingi, keteladanan sikap orang tua, serta membangun kemandirian anak sejak dini.</p>
+          </div>
+
+          <div class="topic-card">
+            <div class="topic-top">
+              <span class="topic-name">Hati &amp; Pikiran</span>
+              <span class="topic-count">3 cabang</span>
+            </div>
+            <p class="topic-desc">Mengurai cemas &amp; pikiran berulang, mengelola sifat baper/jengkel, serta melapangkan hati atas penilaian orang.</p>
+          </div>
+
+          <div class="topic-card">
+            <div class="topic-top">
+              <span class="topic-name">Ibadah</span>
+              <span class="topic-count">3 cabang</span>
+            </div>
+            <p class="topic-desc">Menjaga kekhusyukan, keluar dari kebiasaan menunda amal, serta membangun rutinitas ibadah yang stabil.</p>
+          </div>
+
+          <div class="topic-card">
+            <div class="topic-top">
+              <span class="topic-name">Doa</span>
+              <span class="topic-count">3 cabang</span>
+            </div>
+            <p class="topic-desc">Merasa doa belum terjawab, menjaga adab &amp; keyakinan saat berdoa, serta konsistensi munajat harian.</p>
+          </div>
+
+          <div class="topic-card">
+            <div class="topic-top">
+              <span class="topic-name">Utang</span>
+              <span class="topic-count">3 cabang</span>
+            </div>
+            <p class="topic-desc">Mengurai rasa terhimpit, menyusun langkah pelunasan bertahap yang jujur, serta memperbaiki kebiasaan gali lubang.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Cara Kerja -->
+    <section class="section">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">Cara Kerja</div>
+          <h2>Mulai dalam 3 langkah sederhana</h2>
+        </div>
+        <div class="steps-grid">
+          <div class="step-card">
+            <span class="step-badge">Langkah 1</span>
+            <h3>Pilih Topik atau Modul</h3>
+            <p>Mulai dari satu kondisi yang paling terasa mendesak di Program 7 Hari, atau isi 6 modul Alat Ukur Lengkap untuk melihat peta diri secara menyeluruh.</p>
+          </div>
+          <div class="step-card">
+            <span class="step-badge">Langkah 2</span>
+            <h3>Jawab dengan Jujur &amp; Tenang</h3>
+            <p>Tidak perlu tergesa-gesa. Baca hasil refleksi dan doa pendamping yang muncul dari jawaban Anda — tidak ada penilaian menghakimi.</p>
+          </div>
+          <div class="step-card">
+            <span class="step-badge">Langkah 3</span>
+            <h3>Jalani 7 Hari Bertahap</h3>
+            <p>Kerjakan 4 langkah kecil setiap hari. Pantau perkembangannya, buka kembali riwayat perjalanan kapan saja, dan ulangi evaluasi di siklus berikutnya.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section section-alt" id="faq">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">FAQ</div>
+          <h2>Pertanyaan yang sering diajukan</h2>
+        </div>
+
+        <div class="faq-list">
+          <div class="faq-item open">
+            <button type="button" class="faq-q" aria-expanded="true">
+              <span>Apakah aplikasi ini perlu membuat akun atau login?</span>
+              <svg class="faq-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="faq-a">
+              Tidak perlu. Aplikasi dapat langsung digunakan tanpa registrasi, tanpa kata sandi, dan tanpa mengirim data pribadi Anda ke server mana pun.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-q" aria-expanded="false">
+              <span>Di mana data penilaian dan progres 7 hari saya disimpan?</span>
+              <svg class="faq-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="faq-a">
+              Data disimpan secara lokal di browser perangkat Anda (menggunakan <code>localStorage</code>). Selama Anda membukanya dari browser yang sama dan tidak menghapus data situs, progres Anda tetap tersimpan.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-q" aria-expanded="false">
+              <span>Mengapa muncul peringatan "Penyimpanan browser tidak tersedia saat ini"?</span>
+              <svg class="faq-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="faq-a">
+              Peringatan itu muncul bila file dibuka di jendela pratinjau terbatas, mode penyamaran (<em>Incognito/Private</em>), atau browser yang memblokir data situs. Aplikasi tetap bisa dipakai, tetapi untuk menyimpan progres jangka panjang silakan buka file HTML langsung di browser biasa atau unggah ke hosting Anda.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-q" aria-expanded="false">
+              <span>Apakah catatan dosa/kemaksiatan dan refleksi akhir ikut tersimpan?</span>
+              <svg class="faq-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="faq-a">
+              Tidak. Demi menjaga privasi, bagian muhasabah kemaksiatan dan refleksi akhir hanya berada di memori sementara selama halaman terbuka. Keduanya tidak pernah disimpan ke browser dan tidak ikut tersalin saat Anda menyalin ringkasan skor.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-q" aria-expanded="false">
+              <span>Mengapa Hari ke-2 hingga Hari ke-7 tidak bisa dicentang sekaligus?</span>
+              <svg class="faq-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="faq-a">
+              Program dirancang untuk dijalani perlahan setiap hari sesuai tanggal kalender agar kebiasaan benar-benar terbentuk, bukan sekadar diselesaikan sebagai daftar centang dalam satu kali duduk.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-q" aria-expanded="false">
+              <span>Apakah bisa dipakai di HP dan komputer?</span>
+              <svg class="faq-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="faq-a">
+              Bisa. Tampilan aplikasi responsif menyesuaikan layar ponsel, tablet, maupun desktop, serta mendukung mode terang dan mode gelap agar nyaman dibaca kapan saja.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button type="button" class="faq-q" aria-expanded="false">
+              <span>Bagaimana jika saya butuh panduan, masukan, atau versi kustom?</span>
+              <svg class="faq-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="faq-a">
+              Silakan hubungi KaffahMedia melalui WhatsApp di <strong>085794506290</strong> atau kunjungi situs resmi di <strong>kaffahmedia.web.id</strong>.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Kontak -->
+    <section class="section" id="kontak">
+      <div class="container">
+        <div class="cta-box">
+          <div>
+            <h2>Siap mulai memantaskan diri hari ini?</h2>
+            <p>
+              Hubungi KaffahMedia untuk pertanyaan seputar penggunaan aplikasi.
+            </p>
+          </div>
+
+          <div class="contact-panel">
+            <div class="contact-row">
+              <div>
+                <div class="contact-label">WhatsApp</div>
+                <div class="contact-value">0857-9450-6290</div>
+              </div>
+              <button type="button" class="btn btn-ghost-light btn-sm" id="btn-copy-wa">Salin Nomor</button>
+            </div>
+
+            <div class="contact-row">
+              <div>
+                <div class="contact-label">Website</div>
+                <div class="contact-value">kaffahmedia.web.id</div>
+              </div>
+            </div>
+
+            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:4px;">
+              <a href="https://wa.me/6285794506290?text=Assalamu'alaikum%20KaffahMedia%2C%20saya%20ingin%20bertanya%20seputar%20Alat%20Ukur%20Kesuksesan." target="_blank" rel="noopener noreferrer" class="btn btn-light" style="flex:1;">
+                Chat WhatsApp
+              </a>
+              <a href="https://alat-ukur-kesuksesan.vercel.app/" target="_blank" rel="noopener noreferrer" class="btn btn-ghost-light" style="flex:1;">
+                Mulai perjalanan
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>
+        Dikembangkan oleh
+        <a href="https://www.kaffahmedia.web.id/" target="_blank" rel="noopener noreferrer">KaffahMedia@2026</a>
+        · WhatsApp
+        <a href="https://wa.me/6285794506290" target="_blank" rel="noopener noreferrer">085794506290</a>
+      </p>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      const THEME_KEY = 'auk_landing_theme_v1';
+      const ICONS = {
+        sun: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>',
+        moon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>'
+      };
+
+      const btnTheme = document.getElementById('btn-theme');
+      const btnMenu = document.getElementById('btn-menu');
+      const mobileMenu = document.getElementById('mobile-menu');
+      const toastEl = document.getElementById('toast');
+      let toastTimer = null;
+
+      function showToast(msg) {
+        if (!toastEl) return;
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.remove('show');
+        }, 2200);
+      }
+
+      function applyTheme(dark) {
+        document.body.classList.toggle('theme-dark', dark);
+        if (btnTheme) {
+          btnTheme.innerHTML = dark ? ICONS.sun : ICONS.moon;
+          btnTheme.setAttribute('aria-label', dark ? 'Ganti ke mode terang' : 'Ganti ke mode gelap');
+        }
+      }
+
+      let isDark = false;
+      try {
+        isDark = localStorage.getItem(THEME_KEY) === 'dark';
+      } catch (e) {
+        isDark = false;
+      }
+      applyTheme(isDark);
+
+      if (btnTheme) {
+        btnTheme.addEventListener('click', () => {
+          isDark = !isDark;
+          applyTheme(isDark);
+          try {
+            localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+          } catch (e) {
+            // Abaikan jika penyimpanan browser dibatasi
+          }
+        });
+      }
+
+      if (btnMenu && mobileMenu) {
+        btnMenu.addEventListener('click', () => {
+          const open = mobileMenu.classList.toggle('open');
+          btnMenu.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+        mobileMenu.querySelectorAll('a').forEach((link) => {
+          link.addEventListener('click', () => {
+            mobileMenu.classList.remove('open');
+            btnMenu.setAttribute('aria-expanded', 'false');
+          });
+        });
+      }
+
+      // Tabs Fungsi
+      const tabBtns = document.querySelectorAll('.tab-btn');
+      const tabPanels = document.querySelectorAll('.tab-panel');
+      tabBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.getAttribute('data-tab');
+          tabBtns.forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-selected', active ? 'true' : 'false');
+          });
+          tabPanels.forEach((p) => {
+            p.classList.toggle('active', p.id === 'panel-' + target);
+          });
+        });
+      });
+
+      // Accordion FAQ
+      const faqItems = document.querySelectorAll('.faq-item');
+      faqItems.forEach((item) => {
+        const trigger = item.querySelector('.faq-q');
+        if (!trigger) return;
+        trigger.addEventListener('click', () => {
+          const willOpen = !item.classList.contains('open');
+          faqItems.forEach((other) => {
+            other.classList.remove('open');
+            const otherBtn = other.querySelector('.faq-q');
+            if (otherBtn) otherBtn.setAttribute('aria-expanded', 'false');
+          });
+          if (willOpen) {
+            item.classList.add('open');
+            trigger.setAttribute('aria-expanded', 'true');
+          }
+        });
+      });
+
+      // Copy Nomor WhatsApp
+      const btnCopy = document.getElementById('btn-copy-wa');
+      if (btnCopy) {
+        btnCopy.addEventListener('click', () => {
+          const number = '085794506290';
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(number).then(() => {
+              showToast('Nomor 085794506290 berhasil disalin');
+            }).catch(() => fallbackCopy(number));
+          } else {
+            fallbackCopy(number);
+          }
+        });
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Nomor ' + text + ' berhasil disalin');
+        } catch (e) {
+          showToast('Salin manual: ' + text);
+        }
+        document.body.removeChild(ta);
+      }
+    })();
+  </script>
+</body>
+</html>
