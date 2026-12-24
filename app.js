@@ -2,7 +2,69 @@
       const STORAGE_KEY = 'auk_perjalanan_v1';
       const ASESMEN_KEY = 'auk_asesmen_v1';
       const THEME_KEY = 'auk_theme_v1';
+const SHEET_API_URL = 'https://script.google.com/macros/s/AKfycbxkJPPsSTfxclkIXScvKwCuo61N_cU9kUrUZSX0FvNk23AfLECZjhGnt3ZHnoLLmVQF/exec';
+const SESSION_KEY = 'auk_session_v1';
 
+function getSession() {
+  try { return JSON.parse(localStorage.getItem(SESSION_KEY)); } catch { return null; }
+}
+
+async function apiSheet(payload) {
+  const res = await fetch(SHEET_API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload)
+  });
+  return res.json();
+}
+
+let syncTimer = null;
+function syncToSheet() {
+  const sesi = getSession();
+  if (!sesi) return; // belum masuk, data aman di lokal dulu
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(async () => {
+    try {
+      const r = await apiSheet({
+        action: 'save', hp: sesi.hp, token: sesi.token,
+        asesmen: sanitizeForBackup(state.asesmen),
+        riwayat: sanitizeForBackup(state.riwayat)
+      });
+      if (r.needLogin) { localStorage.removeItem(SESSION_KEY); showLogin(); }
+    } catch (e) { console.warn('Sync gagal', e); }
+  }, 1500);
+}
+
+function gabungDataDariSheet(data) {
+  const asesmenSheet = sanitizeStoredAsesmen(data.asesmen);
+  const riwayatSheet = sanitizeStoredRiwayat(data.riwayat);
+
+  const tLokal = state.asesmen.updatedAt ? new Date(state.asesmen.updatedAt).getTime() : 0;
+  const tSheet = asesmenSheet?.updatedAt ? new Date(asesmenSheet.updatedAt).getTime() : 0;
+  if (asesmenSheet && tSheet > tLokal) state.asesmen = asesmenSheet;
+
+  // Riwayat digabung berdasarkan id, tidak saling menimpa
+  const peta = new Map();
+  [...riwayatSheet, ...state.riwayat].forEach(r => peta.set(r.id, r));
+  state.riwayat = [...peta.values()]
+    .sort((a,b) => String(b.data.tanggalMulai).localeCompare(String(a.data.tanggalMulai)));
+  state.activeId = state.riwayat[0]?.id || null;
+
+  localStorage.setItem(ASESMEN_KEY, JSON.stringify(state.asesmen));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state.riwayat));
+  render();
+  syncToSheet(); // kirim hasil gabungan balik ke Sheet
+}
+
+async function loadFromSheet() {
+  const sesi = getSession();
+  if (!sesi) { showLogin(); return; }
+  try {
+    const r = await apiSheet({ action:'load', hp:sesi.hp, token:sesi.token });
+    if (r.needLogin) { localStorage.removeItem(SESSION_KEY); showLogin(); return; }
+    if (r.ok) gabungDataDariSheet(r);
+  } catch (e) { console.warn('Load gagal', e); }
+}
       function setProgress(element, pct) {
         const safePct = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
         [...element.classList].filter((name) => /^progress-pct-\d+$/.test(name)).forEach((name) => element.classList.remove(name));
@@ -992,6 +1054,7 @@
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(nextRiwayat));
           state.riwayat = nextRiwayat;
+          syncToSheet();
           return true;
         } catch {
           setAlert('error', 'Perubahan gagal disimpan ke penyimpanan browser. Pastikan ruang penyimpanan tidak penuh atau mode privat tidak memblokir penyimpanan.');
@@ -1003,6 +1066,7 @@
         try {
           state.asesmen.updatedAt = new Date().toISOString();
           localStorage.setItem(ASESMEN_KEY, JSON.stringify(state.asesmen));
+          syncToSheet();
           if (state.alert?.type === 'error') clearAlert();
           return true;
         } catch {
@@ -1118,8 +1182,8 @@
       }
 
       function bindBackupControls(container) {
-        container.querySelectorAll('[data-export-backup]').forEach((button) => {
-          button.addEventListener('click', exportBackup);
+                container.querySelectorAll('[data-logout]').forEach((button) => {
+          button.addEventListener('click', logoutAkun);
         });
         container.querySelectorAll('[data-import-backup]').forEach((button) => {
           button.addEventListener('click', () => button.closest('.backup-controls')?.querySelector('[data-backup-file]')?.click());
@@ -1479,6 +1543,8 @@
       }
 
       function closeModal() {
+              state.asesmen.updatedAt = new Date().toISOString();
+        syncToSheet();
         state.modal = null;
         renderModal();
       }
@@ -2672,8 +2738,66 @@
         }
         renderHeader();
       });
+function showLogin() {
+  if (document.getElementById('login-overlay')) return;
+  const div = document.createElement('div');
+  div.id = 'login-overlay';
+  div.innerHTML = `
+    <div style="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px">
+      <div style="background:#fff;color:#111;max-width:380px;width:100%;border-radius:16px;padding:24px">
+        <h2 style="margin:0 0 6px">Masuk / Daftar</h2>
+        <p style="margin:0 0 16px;font-size:14px;opacity:.75">
+          Pakai nomor HP dan PIN buatan Anda sendiri. Nomor yang sama bisa dipakai di HP lain, data Anda tetap nyambung.
+        </p>
+        <input id="login-nama" class="input-text" placeholder="Nama (untuk pendaftar baru)" style="margin-bottom:10px">
+        <input id="login-hp" class="input-text" inputmode="tel" placeholder="No HP, contoh 0857..." style="margin-bottom:10px">
+        <input id="login-pin" class="input-text" inputmode="numeric" type="password" maxlength="6" placeholder="PIN 4-6 angka" style="margin-bottom:10px">
+        <p id="login-error" style="color:#c0392b;font-size:14px;min-height:20px;margin:0 0 8px"></p>
+        <button id="login-btn" class="btn btn-primary" style="width:100%">Masuk</button>
+        <button id="login-skip" class="btn btn-outline" style="width:100%;margin-top:8px">Nanti saja, pakai di HP ini saja</button>
+      </div>
+    </div>`;
+  document.body.appendChild(div);
 
+  document.getElementById('login-skip').onclick = () => div.remove();
+
+  document.getElementById('login-btn').onclick = async () => {
+    const btn = document.getElementById('login-btn');
+    const err = document.getElementById('login-error');
+    btn.disabled = true; btn.textContent = 'Memproses...'; err.textContent = '';
+    try {
+      const r = await apiSheet({
+        action: 'auth',
+        nama: document.getElementById('login-nama').value.trim(),
+        hp: document.getElementById('login-hp').value.trim(),
+        pin: document.getElementById('login-pin').value.trim()
+      });
+      if (!r.ok) { err.textContent = r.error || 'Gagal masuk'; return; }
+
+      localStorage.setItem(SESSION_KEY, JSON.stringify({ hp: r.hp, token: r.token }));
+
+      // Isi profil otomatis biar tidak ngetik dua kali
+      if (!state.asesmen.profil.hp) state.asesmen.profil.hp = r.hp;
+      const namaInput = document.getElementById('login-nama').value.trim();
+      if (namaInput && !state.asesmen.profil.nama) state.asesmen.profil.nama = namaInput;
+
+      div.remove();
+      gabungDataDariSheet(r);
+      setAlert('info', r.isNew ? 'Akun dibuat. Data Anda sekarang tersimpan online.' : 'Selamat datang kembali. Data Anda sudah dimuat.');
+    } catch (e) {
+      err.textContent = 'Tidak bisa terhubung. Periksa internet lalu coba lagi.';
+    } finally {
+      btn.disabled = false; btn.textContent = 'Masuk';
+    }
+  };
+}
+
+function logoutAkun() {
+  localStorage.removeItem(SESSION_KEY);
+  showLogin();
+}
       // Boot
       loadFromStorage();
       render();
+      loadFromSheet();
     })();
