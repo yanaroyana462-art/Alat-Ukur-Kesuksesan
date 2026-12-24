@@ -1201,9 +1201,7 @@ async function loadFromSheet() {
       }
 
       function bindBackupControls(container) {
-                container.querySelectorAll('[data-logout]').forEach((button) => {
-          button.addEventListener('click', logoutAkun);
-        });
+               
         container.querySelectorAll('[data-import-backup]').forEach((button) => {
           button.addEventListener('click', () => button.closest('.backup-controls')?.querySelector('[data-backup-file]')?.click());
         });
@@ -2735,7 +2733,6 @@ async function loadFromSheet() {
 
       // Global Header Events
       document.getElementById('btn-home').addEventListener('click', () => goTo('resah'));
-      document.querySelector('.app-header [data-logout]')?.addEventListener('click', logoutAkun);
       document.getElementById('nav-ukur').addEventListener('click', () => goTo('ukur'));
       document.getElementById('nav-program').addEventListener('click', () => {
         if (state.activeId && getActiveJourney()?.gerbang?.status === 'yakin') {
@@ -2843,6 +2840,12 @@ async function logoutAkun() {
   render();
   showLogin();
 }
+      // Satu pengikat untuk semua tombol akun, di header maupun di kartu Backup
+      document.addEventListener('click', (e) => {
+        if (e.target.closest('#btn-logout-header, [data-logout]')) {
+          logoutAkun();
+        }
+      });
       // Boot
       loadFromStorage();
       render();
