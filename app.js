@@ -1602,7 +1602,10 @@ async function loadFromSheet() {
         const isUkur = state.view === 'ukur' || state.view === 'hasil_ukur';
         navUkur.classList.toggle('active', isUkur);
         navProgram.classList.toggle('active', !isUkur);
-
+        const btnLogout = document.getElementById('btn-logout-header');
+        if (btnLogout) {
+          btnLogout.textContent = getSession() ? 'Keluar / Ganti Akun' : 'Masuk / Daftar';
+        }
         const progWrap = document.getElementById('header-progress');
         const progFill = document.getElementById('header-progress-fill');
 

@@ -7,24 +7,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  
+
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <section class="welcome-screen" id="welcome-screen" aria-labelledby="welcome-title">
-    <div class="welcome-card">
-      <img class="welcome-logo" src="logo.svg" alt="Logo Alat Ukur Kesuksesan">
-      <p class="welcome-eyebrow">Selamat datang di</p>
-      <h1 class="welcome-title" id="welcome-title">Alat Ukur Kesuksesan</h1>
-      <p class="welcome-subtitle">Memantaskan Diri</p>
-      <p class="welcome-description">Mulai perjalanan mengenali diri, memantaskan karakter, dan membangun kebiasaan baik.</p>
-      <button type="button" class="welcome-enter" id="welcome-enter">
-        Masuk ke Aplikasi
-        <span aria-hidden="true">→</span>
-      </button>
-    </div>
-  </section>
-
   <header class="app-header">
     <div class="header-inner">
       <button type="button" class="brand-btn" id="btn-home">
@@ -35,7 +21,7 @@
         <button type="button" class="nav-pill" id="nav-ukur">Alat Ukur</button>
         <button type="button" class="nav-pill" id="nav-program">Program 7 Hari</button>
         <button type="button" class="icon-btn" id="btn-theme" aria-label="Mode gelap"></button>
-        <button type="button" class="btn btn-outline" data-logout>Keluar / Ganti Akun</button>
+        <button type="button" class="btn btn-outline" id="btn-logout-header">Keluar / Ganti Akun</button>
       </div>
     </div>
     <div class="progress-track" id="header-progress" hidden>
@@ -60,13 +46,6 @@
 
   <div id="modal-slot"></div>
 
-  
   <script src="app.js" defer></script>
-  <script>
-    document.getElementById('welcome-enter').addEventListener('click', () => {
-      document.body.classList.add('app-entered');
-      document.getElementById('welcome-screen').setAttribute('aria-hidden', 'true');
-    });
-  </script>
 </body>
 </html>
