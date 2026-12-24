@@ -65,7 +65,7 @@
 
     body:not(.app-entered) .app-header,
     body:not(.app-entered) .main-container {
-      display: none;
+   
     }
 
     .welcome-screen {
