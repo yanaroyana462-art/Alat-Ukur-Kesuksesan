@@ -45,10 +45,13 @@ function gabungDataDariSheet(data) {
 
   // Riwayat digabung berdasarkan id, tidak saling menimpa
   const peta = new Map();
-  [...riwayatSheet, ...state.riwayat].forEach(r => peta.set(r.id, r));
+  [...riwayatSheet, ...state.riwayat].forEach(r => {
+    const lama = peta.get(r.id);
+    if (!lama || String(r.data.updatedAt || '') >= String(lama.data.updatedAt || '')) peta.set(r.id, r);
+  });
   state.riwayat = [...peta.values()]
     .sort((a,b) => String(b.data.tanggalMulai).localeCompare(String(a.data.tanggalMulai)));
-  state.activeId = state.riwayat[0]?.id || null;
+  if (!state.riwayat.some(r => r.id === state.activeId)) state.activeId = state.riwayat[0]?.id || null;
 
   localStorage.setItem(ASESMEN_KEY, JSON.stringify(state.asesmen));
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state.riwayat));
@@ -1121,7 +1124,7 @@ async function loadFromSheet() {
         if (!Array.isArray(value)) return [];
         return value.slice(0, 500).filter((item) => {
           return item && typeof item === 'object' && typeof item.id === 'string' && item.data &&
-            typeof item.data === 'object' && typeof item.data.cabang === 'string' &&
+            typeof item.data === 'object' && typeof item.data.cabang === 'string' && Object.prototype.hasOwnProperty.call(PROGRAM, item.data.cabang) &&
             item.data.jawaban && typeof item.data.jawaban === 'object';
         }).map((item) => ({ id: item.id.slice(0, 200), data: sanitizeForBackup(item.data) }))
           .filter((item) => item.data && typeof item.data === 'object');
@@ -1384,7 +1387,7 @@ async function loadFromSheet() {
         lines.push(`Komitmen: ${journey.komitmen || '-'}`);
         lines.push(`Progres program 7 hari: ${countCompleted(journey)}/28 langkah selesai`);
         if (journey.tindakLanjut) {
-          lines.push(`Setelah 7 hari — resah ekonomi: ${journey.tindakLanjut.resah}`);
+          lines.push(`Setelah 7 hari — resah: ${journey.tindakLanjut.resah}`);
           lines.push(`Checklist paling berat: ${journey.tindakLanjut.berat}`);
         }
         lines.push('');
@@ -1507,7 +1510,7 @@ async function loadFromSheet() {
       function updateActiveJourney(updater, successMessage) {
         const record = getActiveRecord();
         if (!record) return false;
-        const updatedData = updater(record.data);
+        const updatedData = { ...updater(record.data), updatedAt: new Date().toISOString() };
         const nextList = state.riwayat.map((item) => item.id === record.id ? { ...item, data: updatedData } : item);
         const ok = persistRiwayat(nextList);
         if (ok) {
@@ -1552,8 +1555,6 @@ async function loadFromSheet() {
       }
 
       function closeModal() {
-              state.asesmen.updatedAt = new Date().toISOString();
-        syncToSheet();
         state.modal = null;
         renderModal();
       }
@@ -1582,12 +1583,7 @@ async function loadFromSheet() {
         };
         state.dosaBesar = ['', '', ''];
         state.dosaKecil = ['', '', ''];
-        try {
-          localStorage.removeItem(ASESMEN_KEY);
-          clearAlert();
-        } catch {
-          setAlert('error', 'Gagal menghapus data alat ukur dari browser.');
-        }
+        if (persistAsesmen()) clearAlert();
         state.modal = null;
         renderModal();
         render();
@@ -1598,6 +1594,8 @@ async function loadFromSheet() {
         const themeBtn = document.getElementById('btn-theme');
         themeBtn.innerHTML = state.dark ? ICONS.sun : ICONS.moon;
         themeBtn.setAttribute('aria-label', state.dark ? 'Mode terang' : 'Mode gelap');
+        const akunBtn = document.querySelector('.app-header [data-logout]');
+        if (akunBtn) akunBtn.textContent = getSession() ? 'Keluar / Ganti Akun' : 'Masuk / Daftar';
 
         const navUkur = document.getElementById('nav-ukur');
         const navProgram = document.getElementById('nav-program');
@@ -1823,7 +1821,7 @@ async function loadFromSheet() {
         const btnContinue = document.getElementById('btn-continue-active');
         if (btnContinue) btnContinue.addEventListener('click', () => openJourney(activeId));
         const btnNew = document.getElementById('btn-new-journey');
-        if (btnNew) btnNew.addEventListener('click', startNewJourney);
+        if (btnNew) btnNew.addEventListener('click', () => container.querySelector('[data-resah]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
         const btnDel = document.getElementById('btn-delete-active');
         if (btnDel) btnDel.addEventListener('click', () => confirmDelete(activeId));
 
@@ -2569,7 +2567,7 @@ async function loadFromSheet() {
           html += `
             <div class="card-primary">
               <h2 class="font-display inline-cd610d6df7">Tujuh hari sudah dilewati. Jujur ya…</h2>
-              <p class="inline-f7294a838b">Bagaimana resah ekonomi Anda sekarang dibanding seminggu lalu?</p>
+              <p class="inline-f7294a838b">Bagaimana resah Anda sekarang dibanding seminggu lalu?</p>
               <div class="grid-3">
                 ${['Lebih ringan', 'Sama saja', 'Lebih berat'].map((opt) => `
                   <button type="button" class="chip-choice ${state.refleksiResah === opt ? 'selected' : ''}" data-ref-resah="${opt}">${opt}</button>
@@ -2595,7 +2593,7 @@ async function loadFromSheet() {
               <h2 class="font-display inline-81c78a0e6c">
                 <span class="text-primary">${ICONS.book}</span> Refleksi setelah 7 hari
               </h2>
-              <p class="inline-beb759bead">Resah ekonomi sekarang: <span class="text-primary">${escapeHtml(journey.tindakLanjut.resah)}</span></p>
+              <p class="inline-beb759bead">Resah sekarang: <span class="text-primary">${escapeHtml(journey.tindakLanjut.resah)}</span></p>
               <p class="inline-37b2831bea">Checklist paling berat: <span class="text-primary">${escapeHtml(journey.tindakLanjut.berat)}</span></p>
               <p class="muted inline-3cf126afed">
                 Yang paling berat memang yang paling perlu dijaga pelan-pelan. Ulangi program ini dari Hari 1 bila perlu — memantaskan diri itu bukan lomba, melainkan kebiasaan.
@@ -2693,7 +2691,7 @@ async function loadFromSheet() {
         }
         document.getElementById('btn-copy-summary').addEventListener('click', () => copyToClipboard(summary, 'copied'));
         document.getElementById('btn-read-cermin').addEventListener('click', () => goTo('cermin'));
-        document.getElementById('btn-prog-new').addEventListener('click', startNewJourney);
+        document.getElementById('btn-prog-new').addEventListener('click', () => goTo('resah'));
         document.getElementById('btn-day-prev').addEventListener('click', () => {
           if (state.activeDay > 1) {
             state.activeDay -= 1;
@@ -2729,6 +2727,7 @@ async function loadFromSheet() {
 
       // Global Header Events
       document.getElementById('btn-home').addEventListener('click', () => goTo('resah'));
+      document.querySelector('.app-header [data-logout]')?.addEventListener('click', logoutAkun);
       document.getElementById('nav-ukur').addEventListener('click', () => goTo('ukur'));
       document.getElementById('nav-program').addEventListener('click', () => {
         if (state.activeId && getActiveJourney()?.gerbang?.status === 'yakin') {
@@ -2801,10 +2800,22 @@ function showLogin() {
   };
 }
 
-function logoutAkun() {
+async function logoutAkun() {
   const sesi = getSession();
-  if (sesi && !confirm('Keluar dari akun ' + sesi.hp + '?\n\nData di HP ini akan dibersihkan supaya tidak tercampur ke akun lain. Data Anda tetap aman tersimpan online, tinggal masuk lagi dengan nomor dan PIN yang sama.')) {
-    return;
+  if (!sesi) { showLogin(); return; } // tamu: jangan hapus data
+
+  if (!confirm('Keluar dari akun ' + sesi.hp + '?\n\nData di HP ini akan dibersihkan.')) return;
+
+  clearTimeout(syncTimer); // cegah data kosong terkirim ke akun lama
+  try {
+    const r = await apiSheet({
+      action: 'save', hp: sesi.hp, token: sesi.token,
+      asesmen: sanitizeForBackup(state.asesmen),
+      riwayat: sanitizeForBackup(state.riwayat)
+    });
+    if (!r.ok) throw new Error('gagal simpan');
+  } catch (e) {
+    if (!confirm('Data terakhir belum tersimpan online. Tetap keluar? Perubahan itu akan hilang.')) return;
   }
 
   localStorage.removeItem(SESSION_KEY);
@@ -2813,12 +2824,10 @@ function logoutAkun() {
 
   state.riwayat = [];
   state.activeId = null;
-  state.asesmen = {
-    profil: { nama: '', alamat: '', hp: '' },
-    skor: {},
-    terbawaFakta: [],
-    updatedAt: null
-  };
+  state.asesmen = { profil: { nama: '', alamat: '', hp: '' }, skor: {}, terbawaFakta: [], updatedAt: null };
+  state.dosaBesar = ['', '', ''];
+  state.dosaKecil = ['', '', ''];
+  state.privateNote = '';
   state.view = 'resah';
 
   render();
