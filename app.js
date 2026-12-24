@@ -36,27 +36,34 @@ function syncToSheet() {
 }
 
 function gabungDataDariSheet(data) {
-  const asesmenSheet = sanitizeStoredAsesmen(data.asesmen);
-  const riwayatSheet = sanitizeStoredRiwayat(data.riwayat);
+  try {
+    const asesmenSheet = sanitizeStoredAsesmen(data?.asesmen);
+    const riwayatSheet = sanitizeStoredRiwayat(data?.riwayat);
 
-  const tLokal = state.asesmen.updatedAt ? new Date(state.asesmen.updatedAt).getTime() : 0;
-  const tSheet = asesmenSheet?.updatedAt ? new Date(asesmenSheet.updatedAt).getTime() : 0;
-  if (asesmenSheet && tSheet > tLokal) state.asesmen = asesmenSheet;
+    const tLokal = state.asesmen?.updatedAt ? new Date(state.asesmen.updatedAt).getTime() : 0;
+    const tSheet = asesmenSheet?.updatedAt ? new Date(asesmenSheet.updatedAt).getTime() : 0;
+    if (asesmenSheet && tSheet > tLokal) state.asesmen = asesmenSheet;
+    if (!state.asesmen || typeof state.asesmen !== 'object') {
+      state.asesmen = { profil: { nama: '', alamat: '', hp: '' }, skor: {}, terbawaFakta: [], updatedAt: null };
+    }
 
-  // Riwayat digabung berdasarkan id, tidak saling menimpa
-  const peta = new Map();
-  [...riwayatSheet, ...state.riwayat].forEach(r => {
-    const lama = peta.get(r.id);
-    if (!lama || String(r.data.updatedAt || '') >= String(lama.data.updatedAt || '')) peta.set(r.id, r);
-  });
-  state.riwayat = [...peta.values()]
-    .sort((a,b) => String(b.data.tanggalMulai).localeCompare(String(a.data.tanggalMulai)));
-  if (!state.riwayat.some(r => r.id === state.activeId)) state.activeId = state.riwayat[0]?.id || null;
+    const peta = new Map();
+    [...riwayatSheet, ...(Array.isArray(state.riwayat) ? state.riwayat : [])].forEach(r => {
+      if (!r || !r.id || !r.data) return;
+      const lama = peta.get(r.id);
+      if (!lama || String(r.data.updatedAt || '') >= String(lama.data.updatedAt || '')) peta.set(r.id, r);
+    });
+    state.riwayat = [...peta.values()]
+      .sort((a, b) => String(b.data.tanggalMulai || '').localeCompare(String(a.data.tanggalMulai || '')));
+    if (!state.riwayat.some(r => r.id === state.activeId)) state.activeId = state.riwayat[0]?.id || null;
 
-  localStorage.setItem(ASESMEN_KEY, JSON.stringify(state.asesmen));
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state.riwayat));
-  render();
-  syncToSheet(); // kirim hasil gabungan balik ke Sheet
+    localStorage.setItem(ASESMEN_KEY, JSON.stringify(state.asesmen));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.riwayat));
+  } catch (e) {
+    console.warn('Gabung data gagal, pakai data lokal', e);
+  }
+  render();       // selalu render, apa pun yang terjadi di atas
+  syncToSheet();
 }
 
 async function loadFromSheet() {
@@ -1594,9 +1601,7 @@ async function loadFromSheet() {
         const themeBtn = document.getElementById('btn-theme');
         themeBtn.innerHTML = state.dark ? ICONS.sun : ICONS.moon;
         themeBtn.setAttribute('aria-label', state.dark ? 'Mode terang' : 'Mode gelap');
-        const akunBtn = document.querySelector('.app-header [data-logout]');
-        if (akunBtn) akunBtn.textContent = getSession() ? 'Keluar / Ganti Akun' : 'Masuk / Daftar';
-
+        
         const navUkur = document.getElementById('nav-ukur');
         const navProgram = document.getElementById('nav-program');
         const isUkur = state.view === 'ukur' || state.view === 'hasil_ukur';
@@ -2792,10 +2797,12 @@ function showLogin() {
       const namaInput = document.getElementById('login-nama').value.trim();
       if (namaInput && !state.asesmen.profil.nama) state.asesmen.profil.nama = namaInput;
 
-      div.remove();
-      gabungDataDariSheet(r);
+           div.remove();
+      render();                 // tampilkan dulu
+      gabungDataDariSheet(r);   // baru gabung data Sheet
       setAlert('info', r.isNew ? 'Akun dibuat. Data Anda sekarang tersimpan online.' : 'Selamat datang kembali. Data Anda sudah dimuat.');
-    } catch (e) {
+      } catch (e) {
+      console.error(e);
       err.textContent = 'Tidak bisa terhubung. Periksa internet lalu coba lagi.';
     } finally {
       btn.disabled = false; btn.textContent = 'Masuk';
