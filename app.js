@@ -1127,11 +1127,20 @@ async function loadFromSheet() {
           .filter((item) => item.data && typeof item.data === 'object');
       }
 
-      function backupControls() {
+         function backupControls() {
+        const sesi = getSession();
         return `
           <div class="card no-print backup-controls">
             <strong>Backup data</strong>
+            <p class="text-sm muted" style="margin:6px 0 10px">
+              ${sesi
+                ? `Masuk sebagai <strong>${escapeHtml(sesi.hp)}</strong>. Data tersimpan online.`
+                : 'Belum masuk. Data hanya tersimpan di HP ini.'}
+            </p>
             <div class="btn-row">
+              ${sesi
+                ? `<button type="button" class="btn btn-outline" data-logout>Keluar / Ganti Akun</button>`
+                : `<button type="button" class="btn btn-outline" data-logout>Masuk / Daftar</button>`}
               <button type="button" class="btn btn-outline" data-export-backup>Export Backup (JSON)</button>
               <button type="button" class="btn btn-outline" data-import-backup>Import Backup (JSON)</button>
               <input class="backup-file-input" type="file" accept="application/json,.json" data-backup-file hidden>
@@ -2793,7 +2802,26 @@ function showLogin() {
 }
 
 function logoutAkun() {
+  const sesi = getSession();
+  if (sesi && !confirm('Keluar dari akun ' + sesi.hp + '?\n\nData di HP ini akan dibersihkan supaya tidak tercampur ke akun lain. Data Anda tetap aman tersimpan online, tinggal masuk lagi dengan nomor dan PIN yang sama.')) {
+    return;
+  }
+
   localStorage.removeItem(SESSION_KEY);
+  localStorage.removeItem(STORAGE_KEY);
+  localStorage.removeItem(ASESMEN_KEY);
+
+  state.riwayat = [];
+  state.activeId = null;
+  state.asesmen = {
+    profil: { nama: '', alamat: '', hp: '' },
+    skor: {},
+    terbawaFakta: [],
+    updatedAt: null
+  };
+  state.view = 'resah';
+
+  render();
   showLogin();
 }
       // Boot
