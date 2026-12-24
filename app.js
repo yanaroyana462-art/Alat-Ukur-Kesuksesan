@@ -31,6 +31,7 @@ function syncToSheet() {
         riwayat: sanitizeForBackup(state.riwayat)
       });
       if (r.needLogin) { localStorage.removeItem(SESSION_KEY); showLogin(); }
+      else if (!r.ok) setAlert('error', r.error || 'Data belum tersimpan online.');
     } catch (e) { console.warn('Sync gagal', e); }
   }, 1500);
 }
