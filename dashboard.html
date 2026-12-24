@@ -3,189 +3,104 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dashboard Mentor — Alat Ukur Kesuksesan</title>
+<meta name="robots" content="noindex">
+<title>Pantauan Mentor — Alat Ukur Kesuksesan</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Plus+Jakarta+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
-  body{font-family:system-ui,sans-serif;margin:0;background:#f6f7f9;color:#1c2430}
-  .wrap{max-width:980px;margin:0 auto;padding:20px 16px 60px}
-  .card{background:#fff;border-radius:14px;padding:18px;margin-bottom:14px;box-shadow:0 1px 4px rgba(0,0,0,.06)}
-  input,select{width:100%;padding:11px;border:1px solid #d5dae1;border-radius:10px;margin-bottom:10px;box-sizing:border-box}
-  button{padding:11px 16px;border:0;border-radius:10px;background:#0f766e;color:#fff;cursor:pointer;font-weight:600}
-  button.ghost{background:#eef2f2;color:#134e4a}
-  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
-  .stat b{font-size:28px;display:block}
-  .peserta{display:flex;justify-content:space-between;gap:12px;align-items:center;cursor:pointer}
-  .peserta:hover{outline:2px solid #99d5cf}
-  .muted{color:#667085;font-size:13px}
-  .badge{background:#ecfdf5;color:#047857;padding:3px 9px;border-radius:99px;font-size:12px;font-weight:600}
-  .badge.warn{background:#fff7ed;color:#c2410c}
-  table{width:100%;border-collapse:collapse;font-size:14px}
-  td{padding:7px 4px;border-bottom:1px solid #eef0f3}
-  .bar{height:8px;background:#e5e7eb;border-radius:99px;overflow:hidden}
-  .bar i{display:block;height:100%;background:#0f766e}
-  a{color:#0f766e;font-weight:600;text-decoration:none}
-  #detail{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-start;justify-content:center;padding:16px;overflow:auto;z-index:9}
-  #detail .box{background:#fff;border-radius:16px;max-width:640px;width:100%;padding:22px}
+:root{--latar:#f3f6f4;--kartu:#fff;--teks:#17251f;--redup:#5d6d65;--garis:#d5dfd9;--hijau:#1f6b4f;--kuning:#b7791f;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--latar:#101a16;--kartu:#18251f;--teks:#e6efe9;--redup:#9db0a6;--garis:#2c3d35;--hijau:#62c29a;--kuning:#e2ac55;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--latar);color:var(--teks);font:15px/1.6 'Plus Jakarta Sans',sans-serif}
+main{max-width:820px;margin:auto;padding:24px 16px}
+h1{font:600 28px/1.2 Fraunces,serif;margin:0 0 16px}
+input,select,button{font:inherit;padding:10px 12px;border:1px solid var(--garis);border-radius:8px;background:var(--kartu);color:var(--teks)}
+button{cursor:pointer;background:var(--hijau);color:var(--latar);border:0;font-weight:600}
+.baris{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.baris input{flex:1;min-width:180px}
+details{background:var(--kartu);border:1px solid var(--garis);border-radius:10px;margin-bottom:8px;padding:12px 14px}
+summary{cursor:pointer;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.redup{color:var(--redup);font-size:13px}
+.sapa{color:var(--kuning);font-weight:600}
+.hari{display:inline-flex;gap:3px}
+.hari i{width:14px;height:14px;border-radius:3px;border:1px solid var(--garis);background:linear-gradient(to top,var(--hijau) var(--isi),transparent var(--isi))}
+a{color:var(--hijau)}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <h1>Dashboard Mentor</h1>
-  <p class="muted">Alat Ukur Kesuksesan — KaffahMedia</p>
-
-  <div class="card" id="loginBox">
-    <input id="key" type="password" placeholder="Kode mentor">
-    <button id="btnMasuk" style="width:100%">Masuk</button>
-    <p id="err" style="color:#c0392b"></p>
-  </div>
-
-  <div id="isi" style="display:none">
-    <div class="stats">
-      <div class="card stat"><b id="stTotal">0</b>Total peserta</div>
-      <div class="card stat"><b id="stAktif">0</b>Aktif 7 hari terakhir</div>
-      <div class="card stat"><b id="stProgram">0</b>Sedang program 7 hari</div>
-      <div class="card stat"><b id="stSkor">0</b>Sudah isi alat ukur</div>
-    </div>
-
-    <div class="card">
-      <input id="cari" placeholder="Cari nama atau nomor HP...">
-      <select id="filter">
-        <option value="">Semua peserta</option>
-        <option value="aktif">Aktif 7 hari terakhir</option>
-        <option value="diam">Tidak aktif lebih dari 7 hari</option>
-        <option value="belum">Belum isi alat ukur</option>
-        <option value="program">Sedang program 7 hari</option>
-      </select>
-      <button class="ghost" id="btnRefresh">Muat ulang data</button>
-    </div>
-
-    <div id="daftar"></div>
-  </div>
+<main>
+<h1>Pantauan mentor</h1>
+<div class="baris" id="masuk">
+  <input type="password" id="kunci" placeholder="Kunci mentor" aria-label="Kunci mentor">
+  <button id="buka">Buka data</button>
 </div>
-
-<div id="detail"><div class="box" id="detailIsi"></div></div>
-
+<p id="pesan" role="status"></p>
+<div id="isi" hidden>
+  <p id="ringkas"></p>
+  <div class="baris">
+    <input id="cari" placeholder="Cari nama atau nomor HP" aria-label="Cari peserta">
+    <select id="saring" aria-label="Saring peserta"><option value="">Semua peserta</option><option value="sapa">Perlu disapa</option><option value="selesai">Selesai 7 hari</option></select>
+    <button id="segar">Muat ulang</button>
+  </div>
+  <div id="daftar"></div>
+</div>
+</main>
 <script>
-const SHEET_API_URL = 'https://script.google.com/macros/s/AKfycbxkJPPsSTfxclkIXScvKwCuo61N_cU9kUrUZSX0FvNk23AfLECZjhGnt3ZHnoLLmVQF/exec';
-let semua = [];
+const API = 'https://script.google.com/macros/s/AKfycbxkJPPsSTfxclkIXScvKwCuo61N_cU9kUrUZSX0FvNk23AfLECZjhGnt3ZHnoLLmVQF/exec';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const tgl = s => s ? new Date(s).toLocaleDateString('id-ID', {day:'numeric', month:'short', year:'numeric'}) : '-';
+const TOPIK = {U:'Usaha', R:'Rumah tangga', N:'Anak', H:'Hati gelisah', I:'Ibadah', D:'Doa', T:'Utang'};
+const topik = c => !c ? '-' : c.length === 1 ? 'Ekonomi' : TOPIK[c[0]] || c;
+const MODUL = {sukses:['Karakter sukses',17,'tinggi'], gagal:['Karakter gagal',17,'rendah'], thermostat:['Thermostat mental',19,'rendah'], kemandirian:['Kemandirian',9,'tinggi'], sifat20:['Sifat 20',20,'rendah']};
+let data = [];
 
-const MODUL = [
-  ['sukses','Karakter Sukses',17,'tinggi'],
-  ['gagal','Karakter Gagal',17,'rendah'],
-  ['thermostat','Thermostat Mental',19,'rendah'],
-  ['kemandirian','Kemandirian',9,'tinggi'],
-  ['sifat20','Sifat 20',20,'rendah']
-];
-
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const tgl = iso => iso ? new Date(iso).toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'}) : '-';
-const hariSejak = iso => iso ? Math.floor((Date.now() - new Date(iso)) / 86400000) : 9999;
-
-function skorModul(p, id){
-  const skor = p.asesmen?.skor || {};
-  const nilai = Object.keys(skor).filter(k => k.startsWith(id + ':')).map(k => skor[k]);
-  return { isi: nilai.length, rata: nilai.length ? nilai.reduce((a,b)=>a+b,0)/nilai.length : null };
-}
-function totalSkor(p){ return Object.keys(p.asesmen?.skor || {}).length; }
-function progresProgram(p){
-  const j = p.riwayat?.[0]?.data;
-  if (!j) return null;
-  const selesai = Object.values(j.checklist || {}).reduce((s,a)=>s+(Array.isArray(a)?a.length:0),0);
-  return { j, selesai };
+function status(p) {
+  const j = p.jalan[0];
+  if (!j) return { teks:'Belum mulai program', kode:'' };
+  const n = j.hari.reduce((a, b) => a + b, 0);
+  if (n >= 28) return { teks:'Selesai 7 hari', kode:'selesai' };
+  const diam = Math.floor((Date.now() - new Date(p.update)) / 864e5);
+  if (j.gerbang === 'ragu') return { teks:'Masih ragu, perlu disapa', kode:'sapa' };
+  if (diam >= 3) return { teks:diam + ' hari tanpa kabar', kode:'sapa' };
+  return { teks:n + ' dari 28 langkah', kode:'' };
 }
 
-async function muat(){
-  const key = document.getElementById('key').value.trim();
-  const err = document.getElementById('err');
-  err.textContent = 'Memuat...';
-  try{
-    const res = await fetch(SHEET_API_URL, {
-      method:'POST',
-      headers:{'Content-Type':'text/plain;charset=utf-8'},
-      body: JSON.stringify({ action:'mentorList', key })
-    });
+function tampil() {
+  const q = $('cari').value.toLowerCase(), f = $('saring').value;
+  const list = data.filter(p => (p.nama + p.hp).toLowerCase().includes(q) && (!f || status(p).kode === f))
+    .sort((a, b) => (status(b).kode === 'sapa') - (status(a).kode === 'sapa'));
+  $('daftar').innerHTML = list.map(p => {
+    const s = status(p), j = p.jalan[0];
+    const kotak = j ? '<span class="hari" aria-label="Progres 7 hari">' + j.hari.map((n, i) => `<i style="--isi:${Math.min(n, 4) * 25}%" title="Hari ${i+1}: ${n}/4"></i>`).join('') + '</span>' : '';
+    const skor = Object.entries(MODUL).map(([id, m]) => {
+      const v = p.nilai[id];
+      return `<li>${m[0]}: ${v ? v.rata.toFixed(1) + ' (' + v.isi + '/' + m[1] + ' diisi, ' + m[2] + ' lebih baik)' : 'belum diisi'}</li>`;
+    }).join('');
+    const riwayat = p.jalan.map(r => `<p><b>${esc(topik(r.cabang))}</b>, mulai ${tgl(r.mulai)}<br>Komitmen: ${esc(r.komitmen || '-')}${r.akhir ? `<br>Setelah 7 hari: ${esc(r.akhir.resah)}; paling berat: ${esc(r.akhir.berat)}` : ''}</p>`).join('');
+    return `<details><summary><span><b>${esc(p.nama || 'Tanpa nama')}</b><br><span class="${s.kode === 'sapa' ? 'sapa' : 'redup'}">${esc(s.teks)}</span></span>${kotak}</summary>
+      <p class="redup">Terakhir tersimpan ${tgl(p.update)} · <a href="https://wa.me/${esc(p.hp.replace(/\D/g, ''))}" target="_blank" rel="noopener">Kirim WhatsApp</a></p>
+      <ul>${skor}</ul>${riwayat}</details>`;
+  }).join('') || '<p>Tidak ada peserta yang cocok.</p>';
+  $('ringkas').textContent = `${data.length} peserta, ${data.filter(p => status(p).kode === 'sapa').length} perlu disapa, ${data.filter(p => status(p).kode === 'selesai').length} selesai.`;
+}
+
+async function muat() {
+  $('pesan').textContent = 'Memuat data…';
+  try {
+    const res = await fetch(API, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({ action:'mentor', key:$('kunci').value }) });
     const r = await res.json();
-    if (!r.ok){ err.textContent = r.error || 'Gagal memuat.'; return; }
-    semua = r.peserta || [];
-    sessionStorage.setItem('mentor_key', key);
-    document.getElementById('loginBox').style.display = 'none';
-    document.getElementById('isi').style.display = 'block';
+    if (!r.ok) { $('pesan').textContent = r.error; return; }
+    data = r.peserta;
+    $('pesan').textContent = '';
+    $('masuk').hidden = true;
+    $('isi').hidden = false;
     tampil();
-  }catch(e){ err.textContent = 'Tidak bisa terhubung. Periksa internet / deploy Apps Script.'; }
+  } catch (e) { $('pesan').textContent = 'Tidak bisa terhubung. Periksa internet lalu coba lagi.'; }
 }
-
-function tampil(){
-  document.getElementById('stTotal').textContent = semua.length;
-  document.getElementById('stAktif').textContent = semua.filter(p=>hariSejak(p.updatedAt)<=7).length;
-  document.getElementById('stProgram').textContent = semua.filter(p=>progresProgram(p)).length;
-  document.getElementById('stSkor').textContent = semua.filter(p=>totalSkor(p)>0).length;
-
-  const q = document.getElementById('cari').value.toLowerCase();
-  const f = document.getElementById('filter').value;
-
-  const list = semua.filter(p=>{
-    if (q && !(p.nama+' '+p.hp).toLowerCase().includes(q)) return false;
-    if (f==='aktif' && hariSejak(p.updatedAt)>7) return false;
-    if (f==='diam' && hariSejak(p.updatedAt)<=7) return false;
-    if (f==='belum' && totalSkor(p)>0) return false;
-    if (f==='program' && !progresProgram(p)) return false;
-    return true;
-  });
-
-  document.getElementById('daftar').innerHTML = list.length ? list.map(p=>{
-    const prog = progresProgram(p);
-    const diam = hariSejak(p.updatedAt);
-    return `<div class="card peserta" onclick="detail('${esc(p.hp)}')">
-      <div>
-        <strong>${esc(p.nama || '(belum isi nama)')}</strong><br>
-        <span class="muted">${esc(p.hp)} · terakhir aktif ${tgl(p.updatedAt)}${diam>7 ? ' ('+diam+' hari lalu)' : ''}</span><br>
-        <span class="muted">Alat ukur: ${totalSkor(p)}/82 indikator${prog ? ' · Program: '+prog.selesai+'/28 langkah' : ''}</span>
-      </div>
-      <span class="badge ${diam>7?'warn':''}">${diam<=7?'Aktif':'Perlu disapa'}</span>
-    </div>`;
-  }).join('') : '<div class="card">Tidak ada peserta yang cocok.</div>';
-}
-
-function detail(hp){
-  const p = semua.find(x=>x.hp===hp);
-  if (!p) return;
-  const prog = progresProgram(p);
-  const wa = 'https://wa.me/' + p.hp.replace(/^0/,'62').replace(/\D/g,'');
-
-  const barisModul = MODUL.map(([id,label,total,arah])=>{
-    const s = skorModul(p,id);
-    const pct = s.rata ? Math.round(s.rata/10*100) : 0;
-    return `<tr><td>${label}<br><span class="muted">${s.isi}/${total} diisi · skala ${arah==='tinggi'?'10':'1'} terbaik</span></td>
-      <td style="width:45%"><div class="bar"><i style="width:${pct}%"></i></div></td>
-      <td><strong>${s.rata ? s.rata.toFixed(1) : '-'}</strong></td></tr>`;
-  }).join('');
-
-  document.getElementById('detailIsi').innerHTML = `
-    <h2 style="margin-top:0">${esc(p.nama || '(belum isi nama)')}</h2>
-    <p class="muted">${esc(p.hp)}${p.asesmen?.profil?.alamat ? ' · '+esc(p.asesmen.profil.alamat) : ''}<br>
-    Terakhir aktif: ${tgl(p.updatedAt)}</p>
-    <p><a href="${wa}" target="_blank">Chat WhatsApp peserta</a></p>
-    <h3>Hasil Alat Ukur</h3>
-    <table>${barisModul}
-      <tr><td>Terbawa Fakta</td><td></td><td><strong>${(p.asesmen?.terbawaFakta||[]).length}/6</strong></td></tr>
-    </table>
-    <h3>Program 7 Hari</h3>
-    ${prog ? `<p class="muted">Mulai ${tgl(prog.j.tanggalMulai)} · ${prog.selesai}/28 langkah selesai<br>
-      Komitmen: ${esc(prog.j.komitmen || '-')}<br>
-      Status gerbang: ${esc(prog.j.gerbang?.status || 'belum memutuskan')}
-      ${prog.j.tindakLanjut ? '<br>Refleksi akhir: resah '+esc(prog.j.tindakLanjut.resah)+', paling berat '+esc(prog.j.tindakLanjut.berat) : ''}
-      </p>` : '<p class="muted">Belum mulai program.</p>'}
-    <button class="ghost" onclick="document.getElementById('detail').style.display='none'">Tutup</button>`;
-  document.getElementById('detail').style.display = 'flex';
-}
-
-document.getElementById('btnMasuk').onclick = muat;
-document.getElementById('btnRefresh').onclick = muat;
-document.getElementById('cari').oninput = tampil;
-document.getElementById('filter').onchange = tampil;
-document.getElementById('detail').onclick = e => { if (e.target.id==='detail') e.target.style.display='none'; };
-
-const tersimpan = sessionStorage.getItem('mentor_key');
-if (tersimpan){ document.getElementById('key').value = tersimpan; muat(); }
+$('buka').onclick = $('segar').onclick = muat;
+$('kunci').onkeydown = e => { if (e.key === 'Enter') muat(); };
+$('cari').oninput = $('saring').onchange = tampil;
 </script>
 </body>
 </html>
