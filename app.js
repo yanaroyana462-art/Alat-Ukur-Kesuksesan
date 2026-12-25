@@ -2493,7 +2493,12 @@ async function loadFromSheet() {
         const komitmenOpts = getKomitmenForJourney(journey);
                 const langkahInfo = getLangkahInfo(journey);
         const capaian = getCapaianPekan(journey);
-        const tugasPekan = journey.tugasMentor?.teks || journey.komitmen || 'Pilih satu komitmen di atas, itulah tugas yang diulang setiap hari pekan ini.';
+                const tugasMentorAktif = (journey.tugasMentor
+          && Number(journey.tugasMentor.untukLangkah) === langkahInfo.nomor
+          && Number(journey.tugasMentor.untukPekan) === (Number(journey.pekan) || 1))
+          ? journey.tugasMentor
+          : null;
+        const tugasPekan = tugasMentorAktif?.teks || journey.komitmen || 'Pilih satu komitmen di atas, itulah tugas yang diulang setiap hari pekan ini.';
         const unlockedDay = getUnlockedDay(journey);
         if (state.activeDay > unlockedDay) {
           state.activeDay = unlockedDay;
@@ -2526,6 +2531,7 @@ async function loadFromSheet() {
             <div class="wrap-anywhere inline-926d085946">${escapeHtml(langkahInfo.nama)}</div>
             <div class="text-sm muted inline-ba3d84055f">${escapeHtml(langkahInfo.keterangan)}</div>
             <div class="text-sm inline-ba3d84055f">Capaian pekan ini: <strong>${capaian.persen}%</strong> (${capaian.selesai} dari 28) · target naik langkah 70%</div>
+                        ${tugasMentorAktif?.catatan ? `<div class="text-sm inline-ba3d84055f"><em>Pesan mentor: ${escapeHtml(tugasMentorAktif.catatan)}</em></div>` : ''}
           </div>
         `;
         // Komitmen Card
@@ -2647,20 +2653,42 @@ async function loadFromSheet() {
             </div>
           `;
         }
+                const pengajuan = journey.pengajuanNaik;
+        const pengajuanAktif = !!(pengajuan
+          && Number(pengajuan.langkah) === langkahInfo.nomor
+          && Number(pengajuan.pekan) === (Number(journey.pekan) || 1));
+        const disetujuiMentor = pengajuanAktif && pengajuan.status === 'disetujui';
+        const ditolakMentor = pengajuanAktif && pengajuan.status === 'ulang';
+        const menungguTerlaluLama = pengajuanAktif
+          && pengajuan.status === 'menunggu'
+          && (Date.now() - new Date(pengajuan.tanggal).getTime()) > 3 * 24 * 60 * 60 * 1000;
+        const perluAjukan = capaian.layakNaik && langkahInfo.nomor < 4
+          && !disetujuiMentor && !ditolakMentor && !menungguTerlaluLama;
+
         if (unlockedDay >= 7) {
           html += `
             <div class="card-primary">
               <h2 class="font-display inline-cd610d6df7">Pekan ini sudah selesai</h2>
               <p class="inline-f7294a838b">
                 Capaian Anda ${capaian.persen}% (${capaian.selesai} dari 28).
-                ${capaian.layakNaik
-                  ? (langkahInfo.nomor < 4
-                      ? 'Cukup untuk naik ke langkah berikutnya. Tidak harus sempurna, yang penting sungguh-sungguh.'
-                      : 'Anda sudah menyelesaikan Langkah 4. Ini bukan akhir, ini awal menjaga sendiri.')
-                  : 'Belum waktunya naik, dan itu tidak apa-apa. Kita ulangi langkah ini sepekan lagi.'}
+                ${ditolakMentor
+                  ? 'Mentor Anda meminta langkah ini diulangi sepekan lagi. Bukan karena Anda gagal, tapi supaya fondasinya benar-benar kuat sebelum naik.'
+                  : disetujuiMentor
+                    ? 'Mentor Anda sudah menyetujui. Silakan naik ke langkah berikutnya.'
+                    : menungguTerlaluLama
+                      ? 'Pengajuan Anda belum sempat ditinjau mentor. Anda boleh lanjut dulu, mentor akan menyusul.'
+                      : perluAjukan
+                        ? 'Cukup untuk naik ke langkah berikutnya. Ajukan dulu ke mentor Anda, beliau yang akan menyetujui dan memberi tugas berikutnya.'
+                        : capaian.layakNaik
+                          ? 'Anda sudah menyelesaikan Langkah 4. Ini bukan akhir, ini awal menjaga sendiri.'
+                          : 'Belum waktunya naik, dan itu tidak apa-apa. Kita ulangi langkah ini sepekan lagi.'}
               </p>
               <button type="button" class="btn btn-primary" id="btn-evaluasi-pekan">
-                ${capaian.layakNaik && langkahInfo.nomor < 4 ? 'Naik ke Langkah ' + (langkahInfo.nomor + 1) : 'Mulai pekan berikutnya'}
+                ${perluAjukan
+                  ? 'Ajukan naik langkah ke mentor'
+                  : (capaian.layakNaik && !ditolakMentor && langkahInfo.nomor < 4
+                      ? 'Naik ke Langkah ' + (langkahInfo.nomor + 1)
+                      : 'Mulai pekan berikutnya')}
               </button>
             </div>
           `;
@@ -2755,16 +2783,32 @@ async function loadFromSheet() {
                 const btnEvaluasi = document.getElementById('btn-evaluasi-pekan');
         if (btnEvaluasi) {
           btnEvaluasi.addEventListener('click', () => {
+                      if (perluAjukan) {
+              updateActiveJourney((j) => ({
+                ...j,
+                pengajuanNaik: {
+                  langkah: langkahInfo.nomor,
+                  pekan: Number(j.pekan) || 1,
+                  persen: capaian.persen,
+                  status: 'menunggu',
+                  tanggal: new Date().toISOString()
+                }
+              }));
+              render();
+              return;
+            }
             updateActiveJourney((j) => {
               const cap = getCapaianPekan(j);
               const langkahSekarang = Math.min(4, Math.max(1, Number(j.langkah) || 1));
-              const naik = cap.layakNaik && langkahSekarang < 4;
+                         const keputusan = j.pengajuanNaik?.status;
+              const naik = cap.layakNaik && langkahSekarang < 4 && keputusan !== 'ulang';
               return {
                 ...j,
                 langkah: naik ? langkahSekarang + 1 : langkahSekarang,
                 pekan: (Number(j.pekan) || 1) + 1,
                 mulaiPekan: new Date().toISOString(),
                 checklist: {},
+                pengajuanNaik: null,
                 riwayatPekan: [
                   ...(Array.isArray(j.riwayatPekan) ? j.riwayatPekan : []),
                   {
