@@ -15,7 +15,11 @@ body{margin:0;background:var(--latar);color:var(--teks);font:15px/1.6 'Plus Jaka
 main{max-width:920px;margin:auto;padding:24px 16px}
 h1{font:600 28px/1.2 Fraunces,serif;margin:0}
 h2{font:600 19px/1.3 Fraunces,serif;margin:24px 0 10px}
-input,select,button{font:inherit;padding:10px 12px;border:1px solid var(--garis);border-radius:8px;background:var(--kartu);color:var(--teks);max-width:100%}
+input,select,button,textarea{font:inherit;padding:10px 12px;border:1px solid var(--garis);border-radius:8px;background:var(--kartu);color:var(--teks);max-width:100%}
+textarea{width:100%;min-height:64px;resize:vertical}
+.tugas{border-top:1px solid var(--garis);margin-top:10px;padding-top:10px}
+.tugas label{display:block;font-size:13px;font-weight:600;margin:8px 0 4px}
+.naik{color:var(--kuning)}
 button{cursor:pointer;background:var(--hijau);color:var(--latar);border:0;font-weight:600}
 button.sekunder{background:var(--kartu);color:var(--teks);border:1px solid var(--garis)}
 .baris{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
@@ -64,6 +68,8 @@ summary{cursor:pointer;display:grid;grid-template-columns:1fr auto auto;gap:12px
 <div id="isi" hidden>
   <p class="redup" id="waktu"></p>
   <div class="angka" id="angka"></div>
+  <h2>Perlu keputusan</h2>
+  <div class="kotak" id="keputusan"></div>
 
   <h2>Perlu disapa</h2>
   <div class="kotak" id="antrean"></div>
@@ -79,7 +85,7 @@ summary{cursor:pointer;display:grid;grid-template-columns:1fr auto auto;gap:12px
   <div class="baris">
     <input id="cari" placeholder="Cari nama atau nomor HP" aria-label="Cari peserta">
     <select id="saring" aria-label="Saring status">
-      <option value="">Semua status</option><option value="sapa">Perlu disapa</option><option value="jalan">Sedang berjalan</option><option value="selesai">Selesai 7 hari</option><option value="belum">Belum mulai</option>
+      <option value="">Semua status</option><option value="sapa">Perlu disapa</option><option value="jalan">Sedang berjalan</option><option value="naik">Menunggu persetujuan</option><option value="selesai">Selesai Langkah 4</option><option value="belum">Belum mulai</option>
     </select>
     <select id="saringTopik" aria-label="Saring topik"></select>
     <select id="urut" aria-label="Urutkan">
@@ -105,7 +111,8 @@ const tgl = s => s ? new Date(s).toLocaleDateString('id-ID', {day:'numeric', mon
 const TOPIK = {U:'Usaha', R:'Rumah tangga', N:'Anak', H:'Hati gelisah', I:'Ibadah', D:'Doa', T:'Utang'};
 const topik = c => !c ? '-' : c.length === 1 ? 'Ekonomi ' + c : (TOPIK[c[0]] || c) + ' ' + c;
 const MODUL = {sukses:['Karakter sukses',17,'tinggi'], gagal:['Karakter gagal',17,'rendah'], thermostat:['Thermostat mental',19,'rendah'], kemandirian:['Kemandirian',9,'tinggi'], sifat20:['Sifat 20',20,'rendah']};
-const LABEL = {sapa:'Perlu disapa', jalan:'Sedang berjalan', selesai:'Selesai', belum:'Belum mulai'};
+const LABEL = {naik:'Menunggu persetujuan', sapa:'Perlu disapa', jalan:'Sedang berjalan', selesai:'Selesai Langkah 4', belum:'Belum mulai'};
+const NAMA_LANGKAH = ['', 'Mengenali', 'Mengganti', 'Menguatkan', 'Menjaga'];
 let data = [], kunci = '';
 
 const program = p => (p.jalan || [])[0];
@@ -124,8 +131,9 @@ function relatif(s) {
 // Hari ke berapa seharusnya peserta berada, dihitung dari tanggal mulai
 function hariSeharusnya(j) {
   if (!j || !j.mulai) return null;
-  const mulai = new Date(j.mulai); mulai.setHours(0,0,0,0);
-  const kini = new Date(); kini.setHours(0,0,0,0);
+   const awal = j && (j.mulaiPekan || j.mulai);
+  if (!awal) return null;
+  const mulai = new Date(awal); mulai.setHours(0,0,0,0);
   return Math.min(7, Math.max(1, Math.floor((kini - mulai) / 864e5) + 1));
 }
 
@@ -135,10 +143,14 @@ function status(p) {
   const n = langkah(j), d = diam(p), hs = hariSeharusnya(j);
   const hariPenuh = j.hari.filter(x => x >= 4).length;
   const tertinggal = hs !== null && hariPenuh < hs - 1 ? ` · ketinggalan, seharusnya Hari ${hs}` : '';
-  if (n >= 28) return { kode:'selesai', teks:'Selesai 7 hari' };
+    const tahap = Math.min(4, Math.max(1, Number(j.tahap) || 1));
+  const persen = Math.round(n / 28 * 100);
+  const posisi = `Langkah ${tahap} ${NAMA_LANGKAH[tahap]} · pekan ke-${j.pekan || 1} · capaian ${persen}%`;
+  if (j.pengajuan && j.pengajuan.status === 'menunggu') return { kode:'naik', teks:'Mengajukan naik langkah · ' + posisi };
+  if (tahap >= 4 && n >= 20 && hs >= 7) return { kode:'selesai', teks:'Selesai Langkah 4 · ' + posisi };
   if (j.gerbang === 'ragu') return { kode:'sapa', teks:'Masih ragu' + tertinggal };
   if (d !== null && d >= BATAS_DIAM) return { kode:'sapa', teks:d + ' hari tanpa kabar' + tertinggal };
-  return { kode:'jalan', teks:n + ' dari 28 langkah' + tertinggal };
+    return { kode:'jalan', teks:posisi + tertinggal };
 }
 
 function wa(p) {
@@ -159,12 +171,36 @@ const batang = (nama, nilai, maks, ket, kelas) =>
 
 const kotakHari = j => '<span class="hari" role="img" aria-label="Progres 7 hari">' +
   j.hari.map((n, i) => `<i style="--isi:${Math.min(n, 4) * 25}%" title="Hari ${i+1}: ${n}/4"></i>`).join('') + '</span>';
+const USULAN = [
+  [/mengeluh/i, 'Setiap kali ingin mengeluh, berhenti, istighfar, lalu catat satu hal yang masih bisa diperbaiki hari itu.'],
+  [/menunda|malas/i, 'Kerjakan hal yang paling sering ditunda selama 15 menit, sebelum membuka HP untuk hal lain.'],
+  [/malu|gengsi|minder/i, 'Sampaikan atau tawarkan ke 2 orang setiap hari, tanpa menunggu ditanya.'],
+  [/marah|jengkel|ketus|tersinggung/i, 'Saat mulai kepancing, diam, tarik napas, dan tunda membalas sampai 10 menit.'],
+  [/khawatir|gundah|takut/i, 'Tulis kekhawatiran terbesar hari ini, lalu tulis satu ikhtiar kecil yang bisa dilakukan besok.'],
+  [/iri|dengki|membanding/i, 'Setiap kali membandingkan diri dengan orang lain, sebutkan 3 nikmat yang sudah ada hari ini.'],
+  [/beralasan|menyalah/i, 'Setiap kali muncul alasan, tulis alasan itu, lalu tetap kerjakan bagian terkecilnya hari ini juga.']
+];
 
+function usulanTugas(p, j) {
+  if (j && j.tugasMentor && j.tugasMentor.teks) return j.tugasMentor;
+  const terburuk = Object.values(p.nilai || {})
+    .flatMap(v => v.terburuk || [])
+    .sort((a, b) => b.skor - a.skor)[0];
+  const cocok = terburuk && USULAN.find(([pola]) => pola.test(terburuk.label));
+  return {
+    teks: cocok ? cocok[1] : 'Ulangi komitmen yang sudah dipilih, setiap hari, pada jam yang sama.',
+    catatan: terburuk ? `Fokus kita pekan ini: ${terburuk.label}. Kita benahi satu ini dulu.` : ''
+  };
+}
 function ringkasan() {
   const hitung = k => data.filter(p => status(p).kode === k).length;
   const f = $('saring').value;
   $('angka').innerHTML = [['', 'Semua peserta', data.length], ...Object.keys(LABEL).map(k => [k, LABEL[k], hitung(k)])]
     .map(([k, t, n]) => `<button data-k="${k}" aria-pressed="${f === k}"><strong>${n}</strong>${t}</button>`).join('');
+  const menunggu = data.filter(p => status(p).kode === 'naik');
+  $('keputusan').innerHTML = menunggu.map(p =>
+    `<div class="antre"><span><b>${esc(p.nama || 'Tanpa nama')}</b><br><span class="redup">${esc(status(p).teks)} · ${esc(topik(program(p).cabang))}</span></span>${wa(p)}</div>`
+  ).join('') || 'Tidak ada pengajuan yang menunggu. Tugas pekan berikutnya bisa disiapkan dari daftar peserta di bawah.';
 
   const antre = data.filter(p => status(p).kode === 'sapa')
     .sort((a, b) => (program(b).gerbang === 'ragu') - (program(a).gerbang === 'ragu') || diam(b) - diam(a));
@@ -247,7 +283,21 @@ function daftar() {
         <span class="redup">${relatif(p.update)}</span>
       </summary>
       <p><span class="redup">${esc(p.hp)}${p.alamat ? ' · ' + esc(p.alamat) : ''} · terakhir disimpan ${tgl(p.update)}</span> ${wa(p)}</p>
-      ${skor}${fakta}${riwayat}
+           ${skor}${fakta}${riwayat}
+      ${j ? (() => { const u = usulanTugas(p, j); return `
+      <div class="tugas">
+        <b>Tugas pekan berikutnya</b>
+        <span class="redup">Satu tugas yang sama, diulang setiap hari. Usulan di bawah ini dari sistem, ubah seperlunya.</span>
+        <label>Tugas</label>
+        <textarea data-tugas="${esc(p.hp)}">${esc(u.teks)}</textarea>
+        <label>Pesan untuk peserta</label>
+        <textarea data-catatan="${esc(p.hp)}">${esc(u.catatan || '')}</textarea>
+        <div class="baris" style="margin-top:8px">
+          <button data-aksi="disetujui" data-hp="${esc(p.hp)}">Setujui naik + kirim tugas</button>
+          <button class="sekunder" data-aksi="ulang" data-hp="${esc(p.hp)}">Minta ulangi + kirim tugas</button>
+          <button class="sekunder" data-aksi="tugas" data-hp="${esc(p.hp)}">Simpan tugas saja</button>
+        </div>
+      </div>`; })() : ''}
     </details>`;
   }).join('') || '<p>Tidak ada peserta yang cocok.</p>';
 }
@@ -305,7 +355,30 @@ async function muat() {
     $('buka').disabled = $('segar').disabled = false;
   }
 }
+async function kirimKeputusan(hp, keputusan, tombol) {
+  const teks = document.querySelector(`[data-tugas="${CSS.escape(hp)}"]`).value.trim();
+  const catatan = document.querySelector(`[data-catatan="${CSS.escape(hp)}"]`).value.trim();
+  if (!teks) { $('pesan').textContent = 'Tugasnya masih kosong.'; return; }
+  tombol.disabled = true;
+  $('pesan').textContent = 'Mengirim…';
+  try {
+    const res = await fetch(API, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({ action:'mentorTugas', key:kunci, hp, keputusan, tugas:teks, catatan }) });
+    const r = await res.json();
+    if (!r.ok) { $('pesan').textContent = r.error || 'Gagal mengirim.'; tombol.disabled = false; return; }
+    $('pesan').textContent = 'Terkirim.';
+    await muat();
+  } catch (e) {
+    console.error(e);
+    $('pesan').textContent = 'Gagal mengirim. Periksa internet lalu coba lagi.';
+    tombol.disabled = false;
+  }
+}
 
+$('daftar').addEventListener('click', e => {
+  const b = e.target.closest('button[data-aksi]');
+  if (b) kirimKeputusan(b.dataset.hp, b.dataset.aksi, b);
+});
 $('buka').onclick = $('segar').onclick = muat;
 $('kunci').onkeydown = e => { if (e.key === 'Enter') muat(); };
 $('keluar').onclick = () => location.reload();
