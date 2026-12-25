@@ -862,11 +862,31 @@ async function loadFromSheet() {
           komitmen: ['Tidak menambah utang konsumtif baru', 'Memisahkan pos kebutuhan pokok & cicilan', 'Mencatat semua pengeluaran setiap hari', 'Membaca doa kecukupan rezeki setiap pagi']
         }
       };
+      const LANGKAH_LIST = [
+        { nomor: 1, nama: 'Mengenali', keterangan: 'Melihat pola diri sendiri dengan jujur. Di langkah ini yang penting sadar, bukan sempurna.' },
+        { nomor: 2, nama: 'Mengganti', keterangan: 'Kebiasaan lama mulai diganti dengan yang baru, diulang setiap hari.' },
+        { nomor: 3, nama: 'Menguatkan', keterangan: 'Tetap jalan saat keadaan tidak enak, saat capek dan saat ada yang menyinggung.' },
+        { nomor: 4, nama: 'Menjaga', keterangan: 'Sudah mulai jadi bagian dari diri, tidak perlu diawasi terus.' }
+      ];
 
+      function getLangkahInfo(journey) {
+        const nomor = Math.min(4, Math.max(1, Number(journey?.langkah) || 1));
+        return LANGKAH_LIST[nomor - 1];
+      }
+
+      function getCapaianPekan(journey) {
+        const selesai = countCompleted(journey);
+        return {
+          selesai,
+          total: 28,
+          persen: Math.round((selesai / 28) * 100),
+          layakNaik: selesai >= 20
+        };
+      }
       const ITEM_KEYS = ['doa', 'langkah', 'amalan', 'muhasabah'];
       const ITEM_LABELS = {
         doa: 'Doa pagi',
-        langkah: 'Langkah nyata',
+        langkah: 'Tugas pekan ini',
         amalan: 'Amalan kebiasaan',
         muhasabah: 'Muhasabah malam'
       };
@@ -931,7 +951,7 @@ async function loadFromSheet() {
 
       function getUnlockedDay(journey) {
         if (!journey?.tanggalMulai) return 1;
-        const start = getLocalDayStart(journey.tanggalMulai);
+               const start = getLocalDayStart(journey.mulaiPekan || journey.tanggalMulai);
         const now = new Date();
         const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
         const diffDays = Math.floor((today.getTime() - start.getTime()) / (24 * 60 * 60 * 1000));
@@ -1490,12 +1510,17 @@ async function loadFromSheet() {
       }
 
       function finishQuestions() {
-        const newJourney = {
+                const newJourney = {
           cabang: state.draftCabang,
           jawaban: { ...state.draftJawaban },
           komitmen: '',
           checklist: {},
-          tanggalMulai: new Date().toISOString()
+          tanggalMulai: new Date().toISOString(),
+          langkah: 1,
+          pekan: 1,
+          mulaiPekan: new Date().toISOString(),
+          riwayatPekan: [],
+          tugasMentor: null
         };
         const newId = generateId();
         const nextList = [{ id: newId, data: newJourney }, ...state.riwayat];
@@ -2416,7 +2441,8 @@ async function loadFromSheet() {
         document.getElementById('btn-yakin').addEventListener('click', () => {
           updateActiveJourney((j) => ({
             ...j,
-            gerbang: { status: 'yakin', tanggal: new Date().toISOString() }
+                      gerbang: { status: 'yakin', tanggal: new Date().toISOString() },
+            mulaiPekan: new Date().toISOString()
           }));
           const updated = getActiveJourney();
           state.activeDay = getUnlockedDay(updated);
@@ -2465,6 +2491,9 @@ async function loadFromSheet() {
         const prog = PROGRAM[journey.cabang];
         const steps = getStepsForJourney(journey);
         const komitmenOpts = getKomitmenForJourney(journey);
+                const langkahInfo = getLangkahInfo(journey);
+        const capaian = getCapaianPekan(journey);
+        const tugasPekan = journey.tugasMentor?.teks || journey.komitmen || 'Pilih satu komitmen di atas, itulah tugas yang diulang setiap hari pekan ini.';
         const unlockedDay = getUnlockedDay(journey);
         if (state.activeDay > unlockedDay) {
           state.activeDay = unlockedDay;
@@ -2491,7 +2520,14 @@ async function loadFromSheet() {
             Hari berikutnya terbuka otomatis sesuai tanggal agar ritme 7 hari berjalan bertahap.
           </p>
         `;
-
+        html += `
+          <div class="card-primary">
+            <div class="inline-13783f24c9">Langkah ${langkahInfo.nomor} dari 4 · Pekan ke-${journey.pekan || 1}</div>
+            <div class="wrap-anywhere inline-926d085946">${escapeHtml(langkahInfo.nama)}</div>
+            <div class="text-sm muted inline-ba3d84055f">${escapeHtml(langkahInfo.keterangan)}</div>
+            <div class="text-sm inline-ba3d84055f">Capaian pekan ini: <strong>${capaian.persen}%</strong> (${capaian.selesai} dari 28) · target naik langkah 70%</div>
+          </div>
+        `;
         // Komitmen Card
         html += `<div class="card">`;
         html += `<h2 class="font-display inline-83ea3d80b7">Dari langkah ini, mana satu yang paling sanggup dimulai besok pagi? Pilih satu saja.</h2>`;
@@ -2562,7 +2598,7 @@ async function loadFromSheet() {
                       ${doaItem.catatan ? `<span class="doa-catatan inline-21d91b7027">${escapeHtml(doaItem.catatan)}</span>` : ''}
                     </span>
                   `).join('') : ''}
-                  ${key === 'langkah' ? `<span class="wrap-anywhere inline-479fac01dd">${escapeHtml(steps[state.activeDay - 1])}</span>` : ''}
+                                 ${key === 'langkah' ? `<span class="wrap-anywhere inline-479fac01dd">${escapeHtml(tugasPekan)}</span>` : ''}
                   ${key === 'amalan' ? `<span class="wrap-anywhere inline-479fac01dd">${escapeHtml(prog.amalan)}</span>` : ''}
                   ${key === 'muhasabah' ? `<span class="wrap-anywhere inline-479fac01dd">${escapeHtml(prog.muhasabah)}</span>` : ''}
                 </span>
@@ -2611,7 +2647,24 @@ async function loadFromSheet() {
             </div>
           `;
         }
-
+        if (unlockedDay >= 7) {
+          html += `
+            <div class="card-primary">
+              <h2 class="font-display inline-cd610d6df7">Pekan ini sudah selesai</h2>
+              <p class="inline-f7294a838b">
+                Capaian Anda ${capaian.persen}% (${capaian.selesai} dari 28).
+                ${capaian.layakNaik
+                  ? (langkahInfo.nomor < 4
+                      ? 'Cukup untuk naik ke langkah berikutnya. Tidak harus sempurna, yang penting sungguh-sungguh.'
+                      : 'Anda sudah menyelesaikan Langkah 4. Ini bukan akhir, ini awal menjaga sendiri.')
+                  : 'Belum waktunya naik, dan itu tidak apa-apa. Kita ulangi langkah ini sepekan lagi.'}
+              </p>
+              <button type="button" class="btn btn-primary" id="btn-evaluasi-pekan">
+                ${capaian.layakNaik && langkahInfo.nomor < 4 ? 'Naik ke Langkah ' + (langkahInfo.nomor + 1) : 'Mulai pekan berikutnya'}
+              </button>
+            </div>
+          `;
+        }
         // Summary Card
         html += `
           <div class="card">
@@ -2697,6 +2750,36 @@ async function loadFromSheet() {
               }),
               'Refleksi tersimpan. Terima kasih sudah jujur sampai akhir.'
             );
+          });
+        }
+                const btnEvaluasi = document.getElementById('btn-evaluasi-pekan');
+        if (btnEvaluasi) {
+          btnEvaluasi.addEventListener('click', () => {
+            updateActiveJourney((j) => {
+              const cap = getCapaianPekan(j);
+              const langkahSekarang = Math.min(4, Math.max(1, Number(j.langkah) || 1));
+              const naik = cap.layakNaik && langkahSekarang < 4;
+              return {
+                ...j,
+                langkah: naik ? langkahSekarang + 1 : langkahSekarang,
+                pekan: (Number(j.pekan) || 1) + 1,
+                mulaiPekan: new Date().toISOString(),
+                checklist: {},
+                riwayatPekan: [
+                  ...(Array.isArray(j.riwayatPekan) ? j.riwayatPekan : []),
+                  {
+                    langkah: langkahSekarang,
+                    pekan: Number(j.pekan) || 1,
+                    selesai: cap.selesai,
+                    persen: cap.persen,
+                    naik,
+                    tanggal: new Date().toISOString()
+                  }
+                ]
+              };
+            });
+            state.activeDay = 1;
+            render();
           });
         }
         document.getElementById('btn-copy-summary').addEventListener('click', () => copyToClipboard(summary, 'copied'));
