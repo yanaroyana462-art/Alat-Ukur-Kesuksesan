@@ -7,14 +7,15 @@
 <title>Pantauan Mentor — Alat Ukur Kesuksesan</title>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Plus+Jakarta+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{--latar:#f3f6f4;--kartu:#fff;--teks:#17251f;--redup:#5d6d65;--garis:#d5dfd9;--hijau:#1f6b4f;--kuning:#9a6212;--biru:#2b6490;color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--latar:#101a16;--kartu:#18251f;--teks:#e6efe9;--redup:#9db0a6;--garis:#2c3d35;--hijau:#62c29a;--kuning:#e2ac55;--biru:#7fb6e0;color-scheme:dark}}
+:root{--latar:#f3f6f4;--kartu:#fff;--teks:#17251f;--redup:#5d6d65;--garis:#d5dfd9;--hijau:#1f6b4f;--kuning:#9a6212;--merah:#b03a2e;--biru:#2b6490;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--latar:#101a16;--kartu:#18251f;--teks:#e6efe9;--redup:#9db0a6;--garis:#2c3d35;--hijau:#62c29a;--kuning:#e2ac55;--merah:#e07a6b;--biru:#7fb6e0;color-scheme:dark}}
 *{box-sizing:border-box}
+html,body{max-width:100%;overflow-x:hidden}
 body{margin:0;background:var(--latar);color:var(--teks);font:15px/1.6 'Plus Jakarta Sans',sans-serif}
 main{max-width:920px;margin:auto;padding:24px 16px}
 h1{font:600 28px/1.2 Fraunces,serif;margin:0}
 h2{font:600 19px/1.3 Fraunces,serif;margin:24px 0 10px}
-input,select,button{font:inherit;padding:10px 12px;border:1px solid var(--garis);border-radius:8px;background:var(--kartu);color:var(--teks)}
+input,select,button{font:inherit;padding:10px 12px;border:1px solid var(--garis);border-radius:8px;background:var(--kartu);color:var(--teks);max-width:100%}
 button{cursor:pointer;background:var(--hijau);color:var(--latar);border:0;font-weight:600}
 button.sekunder{background:var(--kartu);color:var(--teks);border:1px solid var(--garis)}
 .baris{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
@@ -38,9 +39,13 @@ summary{cursor:pointer;display:grid;grid-template-columns:1fr auto auto;gap:12px
 .batang{display:grid;grid-template-columns:minmax(110px,40%) 1fr auto;gap:8px;align-items:center;font-size:13px;margin:4px 0}
 .batang span:nth-child(2){height:8px;background:var(--garis);border-radius:4px;overflow:hidden}
 .batang i{display:block;height:100%;background:var(--hijau)}
+.batang i.waspada{background:var(--kuning)}
+.batang i.buruk{background:var(--merah)}
+.terburuk{font-size:12px;color:var(--redup);margin:0 0 8px}
 .wa{display:inline-block;background:var(--hijau);color:var(--latar);text-decoration:none;border-radius:8px;padding:6px 12px;font-weight:600;font-size:13px}
 .antre{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--garis)}
 .riwayat{border-top:1px solid var(--garis);margin-top:10px;padding-top:8px}
+.jawaban{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--redup)}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -91,14 +96,14 @@ summary{cursor:pointer;display:grid;grid-template-columns:1fr auto auto;gap:12px
 </main>
 <script>
 const API = 'https://script.google.com/macros/s/AKfycbxkJPPsSTfxclkIXScvKwCuo61N_cU9kUrUZSX0FvNk23AfLECZjhGnt3ZHnoLLmVQF/exec';
-const SKALA_MAKS = 5;    // skor tertinggi per butir, sesuaikan dengan alat ukur Anda
-const BATAS_DIAM = 3;    // hari tanpa kabar sebelum ditandai "perlu disapa"
+const SKALA_MAKS = 10;
+const BATAS_DIAM = 3;
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const tgl = s => s ? new Date(s).toLocaleDateString('id-ID', {day:'numeric', month:'short', year:'numeric'}) : '-';
 const TOPIK = {U:'Usaha', R:'Rumah tangga', N:'Anak', H:'Hati gelisah', I:'Ibadah', D:'Doa', T:'Utang'};
-const topik = c => !c ? '-' : c.length === 1 ? 'Ekonomi' : TOPIK[c[0]] || c;
+const topik = c => !c ? '-' : c.length === 1 ? 'Ekonomi ' + c : (TOPIK[c[0]] || c) + ' ' + c;
 const MODUL = {sukses:['Karakter sukses',17,'tinggi'], gagal:['Karakter gagal',17,'rendah'], thermostat:['Thermostat mental',19,'rendah'], kemandirian:['Kemandirian',9,'tinggi'], sifat20:['Sifat 20',20,'rendah']};
 const LABEL = {sapa:'Perlu disapa', jalan:'Sedang berjalan', selesai:'Selesai', belum:'Belum mulai'};
 let data = [], kunci = '';
@@ -106,31 +111,54 @@ let data = [], kunci = '';
 const program = p => (p.jalan || [])[0];
 const langkah = j => j ? j.hari.reduce((a, b) => a + Math.min(b, 4), 0) : 0;
 const diam = p => p.update ? Math.floor((Date.now() - new Date(p.update)) / 864e5) : null;
+const sudahIsiUkur = p => Object.values(p.nilai || {}).some(Boolean);
+
+function relatif(s) {
+  if (!s) return '-';
+  const d = Math.floor((Date.now() - new Date(s)) / 864e5);
+  if (d <= 0) return 'hari ini';
+  if (d === 1) return 'kemarin';
+  return d + ' hari lalu';
+}
+
+// Hari ke berapa seharusnya peserta berada, dihitung dari tanggal mulai
+function hariSeharusnya(j) {
+  if (!j || !j.mulai) return null;
+  const mulai = new Date(j.mulai); mulai.setHours(0,0,0,0);
+  const kini = new Date(); kini.setHours(0,0,0,0);
+  return Math.min(7, Math.max(1, Math.floor((kini - mulai) / 864e5) + 1));
+}
 
 function status(p) {
   const j = program(p);
-  if (!j) return { kode:'belum', teks:'Belum mulai program' };
-  const n = langkah(j), d = diam(p);
+  if (!j) return { kode:'belum', teks: sudahIsiUkur(p) ? 'Sudah isi alat ukur, belum mulai program' : 'Belum isi apa pun' };
+  const n = langkah(j), d = diam(p), hs = hariSeharusnya(j);
+  const hariPenuh = j.hari.filter(x => x >= 4).length;
+  const tertinggal = hs !== null && hariPenuh < hs - 1 ? ` · ketinggalan, seharusnya Hari ${hs}` : '';
   if (n >= 28) return { kode:'selesai', teks:'Selesai 7 hari' };
-  if (j.gerbang === 'ragu') return { kode:'sapa', teks:'Masih ragu' };
-  if (d !== null && d >= BATAS_DIAM) return { kode:'sapa', teks:d + ' hari tanpa kabar' };
-  return { kode:'jalan', teks:n + ' dari 28 langkah' };
+  if (j.gerbang === 'ragu') return { kode:'sapa', teks:'Masih ragu' + tertinggal };
+  if (d !== null && d >= BATAS_DIAM) return { kode:'sapa', teks:d + ' hari tanpa kabar' + tertinggal };
+  return { kode:'jalan', teks:n + ' dari 28 langkah' + tertinggal };
 }
 
 function wa(p) {
+  let nomor = String(p.hp).replace(/\D/g, '');
+  if (nomor.startsWith('0')) nomor = '62' + nomor.slice(1);
   const pesan = `Assalamu'alaikum ${p.nama || ''}, apa kabar? Bagaimana programnya, ada yang bisa dibantu?`;
-  return `<a class="wa" href="https://wa.me/${esc(String(p.hp).replace(/\D/g, ''))}?text=${encodeURIComponent(pesan)}" target="_blank" rel="noopener">WhatsApp</a>`;
+  return `<a class="wa" href="https://wa.me/${esc(nomor)}?text=${encodeURIComponent(pesan)}" target="_blank" rel="noopener">WhatsApp</a>`;
 }
 
-const batang = (nama, nilai, maks, ket) =>
-  `<div class="batang"><span>${esc(nama)}</span><span><i style="width:${maks ? Math.min(nilai / maks * 100, 100) : 0}%"></i></span><span>${esc(ket)}</span></div>`;
+// Warna batang mengikuti arah modul: hijau baik, kuning waspada, merah perlu perhatian
+function kelasBatang(arah, rata) {
+  if (arah === 'rendah') return rata >= 7 ? 'buruk' : rata >= 4.5 ? 'waspada' : '';
+  return rata <= 4 ? 'buruk' : rata <= 6.5 ? 'waspada' : '';
+}
+
+const batang = (nama, nilai, maks, ket, kelas) =>
+  `<div class="batang"><span>${esc(nama)}</span><span><i class="${kelas || ''}" style="width:${maks ? Math.min(nilai / maks * 100, 100) : 0}%"></i></span><span>${esc(ket)}</span></div>`;
 
 const kotakHari = j => '<span class="hari" role="img" aria-label="Progres 7 hari">' +
   j.hari.map((n, i) => `<i style="--isi:${Math.min(n, 4) * 25}%" title="Hari ${i+1}: ${n}/4"></i>`).join('') + '</span>';
-
-function skala() {
-  return Math.max(SKALA_MAKS, ...data.flatMap(p => Object.values(p.nilai || {}).map(v => v ? v.rata : 0)));
-}
 
 function ringkasan() {
   const hitung = k => data.filter(p => status(p).kode === k).length;
@@ -144,11 +172,11 @@ function ringkasan() {
     `<div class="antre"><span><b>${esc(p.nama || 'Tanpa nama')}</b><br><span class="redup">${esc(status(p).teks)} · ${esc(topik(program(p).cabang))} · ${langkah(program(p))}/28</span></span>${wa(p)}</div>`
   ).join('') || 'Tidak ada yang perlu disapa saat ini.';
 
-  const maks = skala();
   $('gModul').innerHTML = Object.entries(MODUL).map(([id, m]) => {
     const a = data.map(p => (p.nilai || {})[id]).filter(Boolean);
     const r = a.length ? a.reduce((x, v) => x + v.rata, 0) / a.length : 0;
-    return batang(`${m[0]} (${m[2]} lebih baik)`, r, maks, a.length ? `${r.toFixed(1)} · ${a.length} org` : '-');
+    return batang(`${m[0]} (${m[2]} lebih baik)`, r, SKALA_MAKS,
+      a.length ? `${r.toFixed(1)} · ${a.length} org` : '-', a.length ? kelasBatang(m[2], r) : '');
   }).join('');
 
   const aktif = data.map(program).filter(Boolean);
@@ -179,30 +207,47 @@ function terpilih() {
 }
 
 function daftar() {
-  const list = terpilih(), maks = skala();
+  const list = terpilih();
   const terbuka = new Set([...document.querySelectorAll('#daftar details[open]')].map(d => d.dataset.hp));
   $('jumlah').textContent = `Menampilkan ${list.length} dari ${data.length} peserta`;
   $('daftar').innerHTML = list.map(p => {
     const s = status(p), j = program(p);
+
     const skor = Object.entries(MODUL).map(([id, m]) => {
       const v = (p.nilai || {})[id];
-      return batang(`${m[0]} (${m[2]} lebih baik)`, v ? v.rata : 0, maks, v ? `${v.rata.toFixed(1)} · ${v.isi}/${m[1]} diisi` : 'belum diisi');
+      let html = batang(`${m[0]} (${m[2]} lebih baik)`, v ? v.rata : 0, SKALA_MAKS,
+        v ? `${v.rata.toFixed(1)} · ${v.isi}/${m[1]} diisi` : 'belum diisi',
+        v ? kelasBatang(m[2], v.rata) : '');
+      if (v && v.terburuk && v.terburuk.length) {
+        html += `<p class="terburuk">Prioritas dibenahi: ${v.terburuk.map(x => esc(x.label) + ' (' + x.skor + ')').join(', ')}</p>`;
+      }
+      return html;
     }).join('');
-    const riwayat = (p.jalan || []).map((r, i) => `<div class="riwayat">
-      <b>${i === 0 ? 'Program saat ini' : 'Program sebelumnya'}: ${esc(topik(r.cabang))}</b>, mulai ${tgl(r.mulai)}<br>
-      ${kotakHari(r)} <span class="redup">${langkah(r)}/28 langkah</span><br>
-      Komitmen: ${esc(r.komitmen || '-')}
-      ${r.gerbang ? `<br>Status gerbang: ${esc(r.gerbang)}` : ''}
-      ${r.akhir ? `<br>Setelah 7 hari: ${esc(r.akhir.resah || '-')}; paling berat: ${esc(r.akhir.berat || '-')}` : ''}
-    </div>`).join('');
+
+    const fakta = (p.fakta && p.fakta.length)
+      ? `<p class="terburuk">Terbawa fakta: ${p.fakta.map(esc).join(', ')}</p>` : '';
+
+    const riwayat = (p.jalan || []).map((r, i) => {
+      const jawab = Object.values(r.jawaban || {})
+        .flatMap(v => Array.isArray(v) ? v : [v]).filter(Boolean);
+      return `<div class="riwayat">
+        <b>${i === 0 ? 'Program saat ini' : 'Program sebelumnya'}: ${esc(topik(r.cabang))}</b>, mulai ${tgl(r.mulai)}<br>
+        ${kotakHari(r)} <span class="redup">${langkah(r)}/28 langkah</span><br>
+        Komitmen: ${esc(r.komitmen || '-')}
+        ${r.gerbang ? `<br>Status gerbang: ${esc(r.gerbang)}` : ''}
+        ${jawab.length ? `<ul class="jawaban">${jawab.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+        ${r.akhir ? `<br>Setelah 7 hari: ${esc(r.akhir.resah || '-')}; paling berat: ${esc(r.akhir.berat || '-')}` : ''}
+      </div>`;
+    }).join('');
+
     return `<details data-hp="${esc(p.hp)}" ${terbuka.has(String(p.hp)) ? 'open' : ''}>
       <summary>
         <span><b>${esc(p.nama || 'Tanpa nama')}</b><br><span class="label ${s.kode}">${esc(LABEL[s.kode])}</span> <span class="redup">${esc(s.teks)}</span></span>
         <span class="progres">${j ? kotakHari(j) : ''}</span>
-        <span class="redup">${tgl(p.update)}</span>
+        <span class="redup">${relatif(p.update)}</span>
       </summary>
-      <p><span class="redup">${esc(p.hp)}</span> ${wa(p)}</p>
-      ${skor}${riwayat}
+      <p><span class="redup">${esc(p.hp)}${p.alamat ? ' · ' + esc(p.alamat) : ''} · terakhir disimpan ${tgl(p.update)}</span> ${wa(p)}</p>
+      ${skor}${fakta}${riwayat}
     </details>`;
   }).join('') || '<p>Tidak ada peserta yang cocok.</p>';
 }
@@ -217,13 +262,15 @@ function isiTopik() {
 }
 
 function unduh() {
-  // awalan ' mencegah isi sel dijalankan sebagai rumus
   const sel = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-  const baris = [['Nama', 'HP', 'Status', 'Keterangan', 'Topik', 'Langkah (dari 28)', 'Komitmen', 'Terakhir disimpan', ...Object.values(MODUL).map(m => m[0])]];
+  const baris = [['Nama', 'HP', 'Alamat', 'Status', 'Keterangan', 'Topik', 'Langkah (dari 28)', 'Komitmen', 'Terakhir disimpan',
+    ...Object.values(MODUL).map(m => m[0]), ...Object.values(MODUL).map(m => 'Prioritas ' + m[0]), 'Terbawa fakta']];
   terpilih().forEach(p => {
     const s = status(p), j = program(p);
-    baris.push([p.nama, p.hp, LABEL[s.kode], s.teks, j ? topik(j.cabang) : '', langkah(j), j ? j.komitmen : '', tgl(p.update),
-      ...Object.keys(MODUL).map(id => (p.nilai || {})[id] ? p.nilai[id].rata.toFixed(2).replace('.', ',') : '')]);
+    baris.push([p.nama, p.hp, p.alamat || '', LABEL[s.kode], s.teks, j ? topik(j.cabang) : '', langkah(j), j ? j.komitmen : '', tgl(p.update),
+      ...Object.keys(MODUL).map(id => (p.nilai || {})[id] ? p.nilai[id].rata.toFixed(2).replace('.', ',') : ''),
+      ...Object.keys(MODUL).map(id => ((p.nilai || {})[id]?.terburuk || []).map(x => x.label + ' (' + x.skor + ')').join(', ')),
+      (p.fakta || []).join(', ')]);
   });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + baris.map(b => b.map(sel).join(';')).join('\r\n')], { type:'text/csv;charset=utf-8' }));
@@ -247,7 +294,8 @@ async function muat() {
     $('pesan').textContent = '';
     $('masuk').hidden = true;
     $('isi').hidden = $('keluar').hidden = false;
-    $('waktu').textContent = 'Data dimuat ' + new Date().toLocaleString('id-ID', {dateStyle:'medium', timeStyle:'short'});
+    $('waktu').textContent = 'Data dimuat ' + new Date().toLocaleString('id-ID', {dateStyle:'medium', timeStyle:'short'})
+      + (r.mentor && r.mentor.nama ? ' · Mentor: ' + r.mentor.nama : '');
     isiTopik();
     tampil();
   } catch (e) {
