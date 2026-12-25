@@ -47,7 +47,10 @@ function gabungDataDariSheet(data) {
 
   // Riwayat digabung berdasarkan id, tidak saling menimpa
   const peta = new Map();
-  [...riwayatSheet, ...state.riwayat].forEach(r => peta.set(r.id, r));
+ [...riwayatSheet, ...state.riwayat].forEach(r => {
+  const lama = peta.get(r.id);
+  if (!lama || String(r.data.updatedAt || '') >= String(lama.data.updatedAt || '')) peta.set(r.id, r);
+});
   state.riwayat = [...peta.values()]
     .sort((a,b) => String(b.data.tanggalMulai).localeCompare(String(a.data.tanggalMulai)));
   state.activeId = state.riwayat[0]?.id || null;
@@ -1512,7 +1515,7 @@ async function loadFromSheet() {
       function updateActiveJourney(updater, successMessage) {
         const record = getActiveRecord();
         if (!record) return false;
-        const updatedData = updater(record.data);
+        const updatedData = { ...updater(record.data), updatedAt: new Date().toISOString() };
         const nextList = state.riwayat.map((item) => item.id === record.id ? { ...item, data: updatedData } : item);
         const ok = persistRiwayat(nextList);
         if (ok) {
@@ -2816,11 +2819,25 @@ function showLogin() {
   };
 }
 
-function logoutAkun() {
+async function logoutAkun() {
   const sesi = getSession();
-  if (sesi && !confirm('Keluar dari akun ' + sesi.hp + '?\n\nData di HP ini akan dibersihkan supaya tidak tercampur ke akun lain. Data Anda tetap aman tersimpan online, tinggal masuk lagi dengan nomor dan PIN yang sama.')) {
+  if (!sesi) { showLogin(); return; } // belum login: jangan hapus apa pun
+  if (!confirm('Keluar dari akun ' + sesi.hp + '?')) return;
+
+  clearTimeout(syncTimer);
+  try {
+    const r = await apiSheet({
+      action: 'save', hp: sesi.hp, token: sesi.token,
+      asesmen: sanitizeForBackup(state.asesmen),
+      riwayat: sanitizeForBackup(state.riwayat)
+    });
+    if (r.needLogin) { localStorage.removeItem(SESSION_KEY); showLogin(); return; }
+    if (!r.ok) throw new Error(r.error);
+  } catch {
+    setAlert('error', 'Data belum terkirim, jadi Anda belum dikeluarkan. Coba lagi.');
     return;
   }
+  // lanjutkan dengan kode penghapusan yang lama
 
   localStorage.removeItem(SESSION_KEY);
   localStorage.removeItem(STORAGE_KEY);
