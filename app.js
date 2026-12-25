@@ -31,40 +31,29 @@ function syncToSheet() {
         riwayat: sanitizeForBackup(state.riwayat)
       });
       if (r.needLogin) { localStorage.removeItem(SESSION_KEY); showLogin(); }
-      else if (!r.ok) setAlert('error', r.error || 'Data belum tersimpan online.');
     } catch (e) { console.warn('Sync gagal', e); }
   }, 1500);
 }
 
 function gabungDataDariSheet(data) {
-  try {
-    const asesmenSheet = sanitizeStoredAsesmen(data?.asesmen);
-    const riwayatSheet = sanitizeStoredRiwayat(data?.riwayat);
+  const asesmenSheet = sanitizeStoredAsesmen(data.asesmen);
+  const riwayatSheet = sanitizeStoredRiwayat(data.riwayat);
 
-    const tLokal = state.asesmen?.updatedAt ? new Date(state.asesmen.updatedAt).getTime() : 0;
-    const tSheet = asesmenSheet?.updatedAt ? new Date(asesmenSheet.updatedAt).getTime() : 0;
-    if (asesmenSheet && tSheet > tLokal) state.asesmen = asesmenSheet;
-    if (!state.asesmen || typeof state.asesmen !== 'object') {
-      state.asesmen = { profil: { nama: '', alamat: '', hp: '' }, skor: {}, terbawaFakta: [], updatedAt: null };
-    }
+  const tLokal = state.asesmen.updatedAt ? new Date(state.asesmen.updatedAt).getTime() : 0;
+  const tSheet = asesmenSheet?.updatedAt ? new Date(asesmenSheet.updatedAt).getTime() : 0;
+  if (asesmenSheet && tSheet > tLokal) state.asesmen = asesmenSheet;
 
-    const peta = new Map();
-    [...riwayatSheet, ...(Array.isArray(state.riwayat) ? state.riwayat : [])].forEach(r => {
-      if (!r || !r.id || !r.data) return;
-      const lama = peta.get(r.id);
-      if (!lama || String(r.data.updatedAt || '') >= String(lama.data.updatedAt || '')) peta.set(r.id, r);
-    });
-    state.riwayat = [...peta.values()]
-      .sort((a, b) => String(b.data.tanggalMulai || '').localeCompare(String(a.data.tanggalMulai || '')));
-    if (!state.riwayat.some(r => r.id === state.activeId)) state.activeId = state.riwayat[0]?.id || null;
+  // Riwayat digabung berdasarkan id, tidak saling menimpa
+  const peta = new Map();
+  [...riwayatSheet, ...state.riwayat].forEach(r => peta.set(r.id, r));
+  state.riwayat = [...peta.values()]
+    .sort((a,b) => String(b.data.tanggalMulai).localeCompare(String(a.data.tanggalMulai)));
+  state.activeId = state.riwayat[0]?.id || null;
 
-    localStorage.setItem(ASESMEN_KEY, JSON.stringify(state.asesmen));
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.riwayat));
-  } catch (e) {
-    console.warn('Gabung data gagal, pakai data lokal', e);
-  }
-  render();       // selalu render, apa pun yang terjadi di atas
-  syncToSheet();
+  localStorage.setItem(ASESMEN_KEY, JSON.stringify(state.asesmen));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state.riwayat));
+  render();
+  syncToSheet(); // kirim hasil gabungan balik ke Sheet
 }
 
 async function loadFromSheet() {
@@ -1132,7 +1121,7 @@ async function loadFromSheet() {
         if (!Array.isArray(value)) return [];
         return value.slice(0, 500).filter((item) => {
           return item && typeof item === 'object' && typeof item.id === 'string' && item.data &&
-            typeof item.data === 'object' && typeof item.data.cabang === 'string' && Object.prototype.hasOwnProperty.call(PROGRAM, item.data.cabang) &&
+            typeof item.data === 'object' && typeof item.data.cabang === 'string' &&
             item.data.jawaban && typeof item.data.jawaban === 'object';
         }).map((item) => ({ id: item.id.slice(0, 200), data: sanitizeForBackup(item.data) }))
           .filter((item) => item.data && typeof item.data === 'object');
@@ -1202,7 +1191,9 @@ async function loadFromSheet() {
       }
 
       function bindBackupControls(container) {
-               
+                container.querySelectorAll('[data-logout]').forEach((button) => {
+          button.addEventListener('click', logoutAkun);
+        });
         container.querySelectorAll('[data-import-backup]').forEach((button) => {
           button.addEventListener('click', () => button.closest('.backup-controls')?.querySelector('[data-backup-file]')?.click());
         });
@@ -1393,7 +1384,7 @@ async function loadFromSheet() {
         lines.push(`Komitmen: ${journey.komitmen || '-'}`);
         lines.push(`Progres program 7 hari: ${countCompleted(journey)}/28 langkah selesai`);
         if (journey.tindakLanjut) {
-          lines.push(`Setelah 7 hari — resah: ${journey.tindakLanjut.resah}`);
+          lines.push(`Setelah 7 hari — resah ekonomi: ${journey.tindakLanjut.resah}`);
           lines.push(`Checklist paling berat: ${journey.tindakLanjut.berat}`);
         }
         lines.push('');
@@ -1516,7 +1507,7 @@ async function loadFromSheet() {
       function updateActiveJourney(updater, successMessage) {
         const record = getActiveRecord();
         if (!record) return false;
-        const updatedData = { ...updater(record.data), updatedAt: new Date().toISOString() };
+        const updatedData = updater(record.data);
         const nextList = state.riwayat.map((item) => item.id === record.id ? { ...item, data: updatedData } : item);
         const ok = persistRiwayat(nextList);
         if (ok) {
@@ -1561,6 +1552,8 @@ async function loadFromSheet() {
       }
 
       function closeModal() {
+              state.asesmen.updatedAt = new Date().toISOString();
+        syncToSheet();
         state.modal = null;
         renderModal();
       }
@@ -1589,7 +1582,12 @@ async function loadFromSheet() {
         };
         state.dosaBesar = ['', '', ''];
         state.dosaKecil = ['', '', ''];
-        if (persistAsesmen()) clearAlert();
+        try {
+          localStorage.removeItem(ASESMEN_KEY);
+          clearAlert();
+        } catch {
+          setAlert('error', 'Gagal menghapus data alat ukur dari browser.');
+        }
         state.modal = null;
         renderModal();
         render();
@@ -1600,16 +1598,13 @@ async function loadFromSheet() {
         const themeBtn = document.getElementById('btn-theme');
         themeBtn.innerHTML = state.dark ? ICONS.sun : ICONS.moon;
         themeBtn.setAttribute('aria-label', state.dark ? 'Mode terang' : 'Mode gelap');
-        
+
         const navUkur = document.getElementById('nav-ukur');
         const navProgram = document.getElementById('nav-program');
         const isUkur = state.view === 'ukur' || state.view === 'hasil_ukur';
         navUkur.classList.toggle('active', isUkur);
         navProgram.classList.toggle('active', !isUkur);
-        const btnLogout = document.getElementById('btn-logout-header');
-        if (btnLogout) {
-          btnLogout.textContent = getSession() ? 'Keluar / Ganti Akun' : 'Masuk / Daftar';
-        }
+
         const progWrap = document.getElementById('header-progress');
         const progFill = document.getElementById('header-progress-fill');
 
@@ -1828,7 +1823,7 @@ async function loadFromSheet() {
         const btnContinue = document.getElementById('btn-continue-active');
         if (btnContinue) btnContinue.addEventListener('click', () => openJourney(activeId));
         const btnNew = document.getElementById('btn-new-journey');
-        if (btnNew) btnNew.addEventListener('click', () => container.querySelector('[data-resah]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+        if (btnNew) btnNew.addEventListener('click', startNewJourney);
         const btnDel = document.getElementById('btn-delete-active');
         if (btnDel) btnDel.addEventListener('click', () => confirmDelete(activeId));
 
@@ -2574,7 +2569,7 @@ async function loadFromSheet() {
           html += `
             <div class="card-primary">
               <h2 class="font-display inline-cd610d6df7">Tujuh hari sudah dilewati. Jujur ya…</h2>
-              <p class="inline-f7294a838b">Bagaimana resah Anda sekarang dibanding seminggu lalu?</p>
+              <p class="inline-f7294a838b">Bagaimana resah ekonomi Anda sekarang dibanding seminggu lalu?</p>
               <div class="grid-3">
                 ${['Lebih ringan', 'Sama saja', 'Lebih berat'].map((opt) => `
                   <button type="button" class="chip-choice ${state.refleksiResah === opt ? 'selected' : ''}" data-ref-resah="${opt}">${opt}</button>
@@ -2600,7 +2595,7 @@ async function loadFromSheet() {
               <h2 class="font-display inline-81c78a0e6c">
                 <span class="text-primary">${ICONS.book}</span> Refleksi setelah 7 hari
               </h2>
-              <p class="inline-beb759bead">Resah sekarang: <span class="text-primary">${escapeHtml(journey.tindakLanjut.resah)}</span></p>
+              <p class="inline-beb759bead">Resah ekonomi sekarang: <span class="text-primary">${escapeHtml(journey.tindakLanjut.resah)}</span></p>
               <p class="inline-37b2831bea">Checklist paling berat: <span class="text-primary">${escapeHtml(journey.tindakLanjut.berat)}</span></p>
               <p class="muted inline-3cf126afed">
                 Yang paling berat memang yang paling perlu dijaga pelan-pelan. Ulangi program ini dari Hari 1 bila perlu — memantaskan diri itu bukan lomba, melainkan kebiasaan.
@@ -2698,7 +2693,7 @@ async function loadFromSheet() {
         }
         document.getElementById('btn-copy-summary').addEventListener('click', () => copyToClipboard(summary, 'copied'));
         document.getElementById('btn-read-cermin').addEventListener('click', () => goTo('cermin'));
-        document.getElementById('btn-prog-new').addEventListener('click', () => goTo('resah'));
+        document.getElementById('btn-prog-new').addEventListener('click', startNewJourney);
         document.getElementById('btn-day-prev').addEventListener('click', () => {
           if (state.activeDay > 1) {
             state.activeDay -= 1;
@@ -2757,23 +2752,33 @@ function showLogin() {
   const div = document.createElement('div');
   div.id = 'login-overlay';
   div.innerHTML = `
-    <div style="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px">
-      <div style="background:#fff;color:#111;max-width:380px;width:100%;border-radius:16px;padding:24px">
+    <div style="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;overflow-y:auto">
+      <div style="background:#fff;color:#111;width:100%;max-width:380px;box-sizing:border-box;border-radius:16px;padding:24px;margin:auto">
         <h2 style="margin:0 0 6px">Masuk / Daftar</h2>
         <p style="margin:0 0 16px;font-size:14px;opacity:.75">
           Pakai nomor HP dan PIN buatan Anda sendiri. Nomor yang sama bisa dipakai di HP lain, data Anda tetap nyambung.
         </p>
-        <input id="login-nama" class="input-text" placeholder="Nama (untuk pendaftar baru)" style="margin-bottom:10px">
-        <input id="login-hp" class="input-text" inputmode="tel" placeholder="No HP, contoh 0857..." style="margin-bottom:10px">
-        <input id="login-pin" class="input-text" inputmode="numeric" type="password" maxlength="6" placeholder="PIN 4-6 angka" style="margin-bottom:10px">
+        <input id="login-nama" class="input-text" placeholder="Nama (untuk pendaftar baru)" style="margin-bottom:10px;width:100%;max-width:100%;box-sizing:border-box;font-size:16px">
+        <input id="login-hp" class="input-text" inputmode="tel" placeholder="No HP, contoh 0857..." style="margin-bottom:10px;width:100%;max-width:100%;box-sizing:border-box;font-size:16px">
+        <input id="login-pin" class="input-text" inputmode="numeric" type="password" maxlength="6" placeholder="PIN 4-6 angka" style="margin-bottom:10px;width:100%;max-width:100%;box-sizing:border-box;font-size:16px">
         <p id="login-error" style="color:#c0392b;font-size:14px;min-height:20px;margin:0 0 8px"></p>
-        <button id="login-btn" class="btn btn-primary" style="width:100%">Masuk</button>
-        <button id="login-skip" class="btn btn-outline" style="width:100%;margin-top:8px">Nanti saja, pakai di HP ini saja</button>
+        <button id="login-btn" class="btn btn-primary" style="width:100%;box-sizing:border-box">Masuk</button>
+        <button id="login-skip" class="btn btn-outline" style="width:100%;box-sizing:border-box;margin-top:8px">Nanti saja, pakai di HP ini saja</button>
+        <div style="display:flex;align-items:center;gap:10px;margin:16px 0 12px;opacity:.6;font-size:12px">
+          <span style="flex:1;height:1px;background:#ccc"></span>atau<span style="flex:1;height:1px;background:#ccc"></span>
+        </div>
+        <a href="dashboard.html" class="btn btn-outline" style="width:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-decoration:none;text-align:center">Masuk sebagai Mentor</a>
       </div>
     </div>`;
   document.body.appendChild(div);
+  document.body.style.overflow = 'hidden';
 
-  document.getElementById('login-skip').onclick = () => div.remove();
+  const tutupLogin = () => {
+    div.remove();
+    document.body.style.overflow = '';
+  };
+
+  document.getElementById('login-skip').onclick = tutupLogin;
 
   document.getElementById('login-btn').onclick = async () => {
     const btn = document.getElementById('login-btn');
@@ -2790,17 +2795,14 @@ function showLogin() {
 
       localStorage.setItem(SESSION_KEY, JSON.stringify({ hp: r.hp, token: r.token }));
 
-      // Isi profil otomatis biar tidak ngetik dua kali
       if (!state.asesmen.profil.hp) state.asesmen.profil.hp = r.hp;
       const namaInput = document.getElementById('login-nama').value.trim();
       if (namaInput && !state.asesmen.profil.nama) state.asesmen.profil.nama = namaInput;
 
-           div.remove();
-      render();                 // tampilkan dulu
-      gabungDataDariSheet(r);   // baru gabung data Sheet
+      tutupLogin();
+      gabungDataDariSheet(r);
       setAlert('info', r.isNew ? 'Akun dibuat. Data Anda sekarang tersimpan online.' : 'Selamat datang kembali. Data Anda sudah dimuat.');
-      } catch (e) {
-      console.error(e);
+    } catch (e) {
       err.textContent = 'Tidak bisa terhubung. Periksa internet lalu coba lagi.';
     } finally {
       btn.disabled = false; btn.textContent = 'Masuk';
@@ -2808,22 +2810,10 @@ function showLogin() {
   };
 }
 
-async function logoutAkun() {
+function logoutAkun() {
   const sesi = getSession();
-  if (!sesi) { showLogin(); return; } // tamu: jangan hapus data
-
-  if (!confirm('Keluar dari akun ' + sesi.hp + '?\n\nData di HP ini akan dibersihkan.')) return;
-
-  clearTimeout(syncTimer); // cegah data kosong terkirim ke akun lama
-  try {
-    const r = await apiSheet({
-      action: 'save', hp: sesi.hp, token: sesi.token,
-      asesmen: sanitizeForBackup(state.asesmen),
-      riwayat: sanitizeForBackup(state.riwayat)
-    });
-    if (!r.ok) throw new Error('gagal simpan');
-  } catch (e) {
-    if (!confirm('Data terakhir belum tersimpan online. Tetap keluar? Perubahan itu akan hilang.')) return;
+  if (sesi && !confirm('Keluar dari akun ' + sesi.hp + '?\n\nData di HP ini akan dibersihkan supaya tidak tercampur ke akun lain. Data Anda tetap aman tersimpan online, tinggal masuk lagi dengan nomor dan PIN yang sama.')) {
+    return;
   }
 
   localStorage.removeItem(SESSION_KEY);
@@ -2832,21 +2822,17 @@ async function logoutAkun() {
 
   state.riwayat = [];
   state.activeId = null;
-  state.asesmen = { profil: { nama: '', alamat: '', hp: '' }, skor: {}, terbawaFakta: [], updatedAt: null };
-  state.dosaBesar = ['', '', ''];
-  state.dosaKecil = ['', '', ''];
-  state.privateNote = '';
+  state.asesmen = {
+    profil: { nama: '', alamat: '', hp: '' },
+    skor: {},
+    terbawaFakta: [],
+    updatedAt: null
+  };
   state.view = 'resah';
 
   render();
   showLogin();
 }
-      // Satu pengikat untuk semua tombol akun, di header maupun di kartu Backup
-      document.addEventListener('click', (e) => {
-        if (e.target.closest('#btn-logout-header, [data-logout]')) {
-          logoutAkun();
-        }
-      });
       // Boot
       loadFromStorage();
       render();
