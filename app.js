@@ -1196,6 +1196,9 @@ async function loadFromSheet() {
                 container.querySelectorAll('[data-logout]').forEach((button) => {
           button.addEventListener('click', logoutAkun);
         });
+          container.querySelectorAll('[data-export-backup]').forEach((button) => {
+          button.addEventListener('click', exportBackup);
+        });
         container.querySelectorAll('[data-import-backup]').forEach((button) => {
           button.addEventListener('click', () => button.closest('.backup-controls')?.querySelector('[data-backup-file]')?.click());
         });
