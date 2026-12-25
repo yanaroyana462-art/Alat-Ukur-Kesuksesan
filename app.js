@@ -1,5 +1,5 @@
 const mentorDariLink = new URLSearchParams(location.search).get('mentor');
-if (mentorDariLink) localStorage.setItem('auk_mentor', mentorDariLink);
+if (mentorDariLink) localStorage.setItem('auk_mentor', mentorDariLink.trim().toLowerCase());
 (() => {
       const STORAGE_KEY = 'auk_perjalanan_v1';
       const ASESMEN_KEY = 'auk_asesmen_v1';
@@ -2787,9 +2787,9 @@ function showLogin() {
     const err = document.getElementById('login-error');
     btn.disabled = true; btn.textContent = 'Memproses...'; err.textContent = '';
     try {
-      const r = await apiSheet({
+            const r = await apiSheet({
         action: 'auth',
-        mentor_id: localStorage.getItem('auk_mentor') || ''
+        mentor_id: localStorage.getItem('auk_mentor') || '',
         nama: document.getElementById('login-nama').value.trim(),
         hp: document.getElementById('login-hp').value.trim(),
         pin: document.getElementById('login-pin').value.trim()
