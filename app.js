@@ -189,7 +189,7 @@ async function loadFromSheet() {
       ];
 
       // ============================================================
-      // DATA PROGRAM 7 HARI (CABANG A–E)
+      // DATA Program 4 Langkah (CABANG A–E)
       // ============================================================
       const RESAH_LIST = [
         { id: 'ekonomi', label: 'Kesulitan ekonomi — rezeki terasa seret', aktif: true, subTitle: 'Kesulitan ekonominya paling terasa di mana?' },
@@ -874,13 +874,16 @@ async function loadFromSheet() {
         return LANGKAH_LIST[nomor - 1];
       }
 
-      function getCapaianPekan(journey) {
+            function getCapaianPekan(journey) {
         const selesai = countCompleted(journey);
+        const total = getTotalPekan(journey);
+        const target = Math.ceil(total * 0.7);
         return {
           selesai,
-          total: 28,
-          persen: Math.round((selesai / 28) * 100),
-          layakNaik: selesai >= 20
+          total,
+          target,
+          persen: total ? Math.round((selesai / total) * 100) : 0,
+          layakNaik: selesai >= target
         };
       }
       const ITEM_KEYS = ['doa', 'langkah', 'amalan', 'muhasabah'];
@@ -896,7 +899,34 @@ async function loadFromSheet() {
         amalan: ICONS.heart,
         muhasabah: ICONS.moonStar
       };
+      const TUGAS_TAMBAHAN = {
+        2: [
+          { key: 'ganti1', label: 'Jauhi pemicu', isi: 'Jauhi satu pemicu kebiasaan lama hari ini. Satu saja, yang paling sering menjatuhkan.' },
+          { key: 'ganti2', label: 'Ganti reaksi', isi: 'Saat reaksi lama mau keluar, ganti dengan reaksi baru. Sekali saja hari ini sudah cukup.' }
+        ],
+        3: [
+          { key: 'kuat1', label: 'Tetap jalan saat tidak enak', isi: 'Kerjakan tugas pekan ini justru saat capek, kesal, atau keadaan tidak mendukung.' },
+          { key: 'kuat2', label: 'Kebaikan untuk orang lain', isi: 'Lakukan satu kebaikan nyata untuk satu orang hari ini, tanpa mengharap balasan.' }
+        ],
+        4: [
+          { key: 'jaga1', label: 'Tanpa diingatkan', isi: 'Kerjakan tugas pekan ini sebelum diingatkan siapa pun, termasuk sebelum membuka aplikasi ini.' },
+          { key: 'jaga2', label: 'Tularkan ke orang lain', isi: 'Ajak, ingatkan, atau bantu satu orang lain melakukan kebaikan yang sama.' }
+        ]
+      };
 
+      function getItemPekan(journey) {
+        const nomor = getLangkahInfo(journey).nomor;
+        const dasar = ITEM_KEYS.map((key) => ({ key, label: ITEM_LABELS[key], isi: null }));
+        const tambahan = [];
+        for (let n = 2; n <= nomor; n++) {
+          (TUGAS_TAMBAHAN[n] || []).forEach((t) => tambahan.push(t));
+        }
+        return [...dasar, ...tambahan];
+      }
+
+      function getTotalPekan(journey) {
+        return getItemPekan(journey).length * 7;
+      }
       // App State
       const state = {
         dark: false,
@@ -982,9 +1012,9 @@ async function loadFromSheet() {
         return Object.values(journey.checklist).reduce((sum, arr) => sum + (Array.isArray(arr) ? arr.length : 0), 0);
       }
 
-      function isDayDone(journey, dayNum) {
+           function isDayDone(journey, dayNum) {
         const done = journey?.checklist?.[String(dayNum)] || [];
-        return ITEM_KEYS.every((k) => done.includes(k));
+        return getItemPekan(journey).every((item) => done.includes(item.key));
       }
 
       function getStepsForJourney(journey) {
@@ -1410,9 +1440,9 @@ async function loadFromSheet() {
         });
         lines.push('');
         lines.push(`Komitmen: ${journey.komitmen || '-'}`);
-        lines.push(`Progres program 7 hari: ${countCompleted(journey)}/28 langkah selesai`);
+        lines.push(`Progres Langkah ${getLangkahInfo(journey).nomor} (${getLangkahInfo(journey).nama}): ${countCompleted(journey)}/${getTotalPekan(journey)} selesai`);
         if (journey.tindakLanjut) {
-          lines.push(`Setelah 7 hari — resah ekonomi: ${journey.tindakLanjut.resah}`);
+          lines.push(`Setelah sepekan— resah ekonomi: ${journey.tindakLanjut.resah}`);
           lines.push(`Checklist paling berat: ${journey.tindakLanjut.berat}`);
         }
         lines.push('');
@@ -1585,8 +1615,6 @@ async function loadFromSheet() {
       }
 
       function closeModal() {
-              state.asesmen.updatedAt = new Date().toISOString();
-        syncToSheet();
         state.modal = null;
         renderModal();
       }
@@ -1649,7 +1677,7 @@ async function loadFromSheet() {
         } else if (state.view === 'program') {
           const j = getActiveJourney();
           if (j) {
-            const pct = Math.round((countCompleted(j) / 28) * 100);
+           const pct = Math.round((countCompleted(j) / getTotalPekan(j)) * 100);
             progWrap.hidden = false;
             setProgress(progFill, pct);
           } else {
@@ -1743,7 +1771,7 @@ async function loadFromSheet() {
           case 'cermin': return 'Hasil bacaan';
           case 'gerbang': return 'Berhenti Dulu. Jujur Dulu.';
           case 'jeda': return 'Baik. Berhenti di Sini Dulu.';
-          case 'program': return 'Program 7 Hari';
+          case 'program': return 'Program 4 Langkah';
           case 'ukur': return 'Alat Ukur Kesuksesan — Lengkap';
           case 'hasil_ukur': return 'Ringkasan Skor Alat Ukur';
           default: return '';
@@ -1762,7 +1790,7 @@ async function loadFromSheet() {
 
         let html = '<div class="section-stack">';
 
-        // Entry cards to Alat Ukur Lengkap (6 halaman docx) & Program 7 Hari
+        // Entry cards to Alat Ukur Lengkap (6 halaman docx) & Program 4 Langkah
         html += `
           <div class="mode-switch">
             <button type="button" class="mode-card primary" id="card-open-ukur">
@@ -1789,9 +1817,9 @@ async function loadFromSheet() {
               : 'Lanjutkan perjalanan';
           html += `
             <div class="card-primary">
-              <div class="inline-13783f24c9">Perjalanan Program 7 Hari sedang berjalan</div>
+              <div class="inline-13783f24c9">Perjalanan Program 4 Langkah sedang berjalan</div>
               <div class="wrap-anywhere inline-926d085946">${escapeHtml(getBranchLabel(active.cabang))}</div>
-              <div class="text-sm muted inline-ba3d84055f">Mulai ${escapeHtml(formatDate(active.tanggalMulai))} · ${doneCount} dari 28 langkah selesai</div>
+              <div class="text-sm muted inline-ba3d84055f">Mulai ${escapeHtml(formatDate(active.tanggalMulai))} · ${doneCount} dari 42langkah selesai</div>
               ${active.komitmen ? `<div class="inline-beb759bead">Komitmen: <span class="text-primary">${escapeHtml(active.komitmen)}</span></div>` : ''}
               <div class="btn-row inline-0cf8f93b0e">
                 <button type="button" class="btn btn-primary" id="btn-continue-active">${btnText} ${ICONS.arrowRight}</button>
@@ -1833,7 +1861,7 @@ async function loadFromSheet() {
                     <div class="history-item">
                       <div class="history-info">
                         <div class="wrap-anywhere inline-1c070fa7e3">${escapeHtml(getBranchLabel(item.data.cabang))}</div>
-                        <div class="text-xs muted inline-ef44021827">${escapeHtml(formatDate(item.data.tanggalMulai))} · ${prog}/28 selesai</div>
+                        <div class="text-xs muted inline-ef44021827">${escapeHtml(formatDate(item.data.tanggalMulai))} · ${prog}/42selesai</div>
                       </div>
                       <div class="history-actions">
                         <button type="button" class="btn btn-outline btn-sm" data-open-history="${escapeHtml(item.id)}">${ICONS.folderOpen} Buka</button>
@@ -2226,7 +2254,7 @@ async function loadFromSheet() {
               </button>
               <button type="button" class="btn btn-outline" id="btn-print-ukur">${ICONS.printer} Cetak / Simpan PDF</button>
               <button type="button" class="btn btn-outline" id="btn-back-ukur">${ICONS.chevronLeft} Edit skor</button>
-              <button type="button" class="btn btn-outline" id="btn-hasil-to-program">Lanjut Program 7 Hari ${ICONS.arrowRight}</button>
+              <button type="button" class="btn btn-outline" id="btn-hasil-to-program">Lanjut Program 4 Langkah ${ICONS.arrowRight}</button>
             </div>
           </div>
         `;
@@ -2246,7 +2274,7 @@ async function loadFromSheet() {
       }
 
       // ============================================================
-      // PROGRAM 7 HARI VIEWS
+      // Program 4 Langkah VIEWS
       // ============================================================
       function renderCabang(container) {
         container.innerHTML = `
@@ -2390,7 +2418,7 @@ async function loadFromSheet() {
               Tidak ada nilai di sini, tidak ada peringkat. Ini hanya cermin — supaya penghalangnya lebih terlihat, dan kita tahu bagian mana yang bisa mulai dibenahi dulu.
             </p>
             <div class="btn-row">
-              <button type="button" class="btn btn-primary" id="btn-to-program">Lihat program 7 hari ${ICONS.arrowRight}</button>
+              <button type="button" class="btn btn-primary" id="btn-to-program">Lihat Program 4 Langkah ${ICONS.arrowRight}</button>
               <button type="button" class="btn btn-outline" id="btn-to-home">${ICONS.chevronLeft} Kembali ke awal</button>
             </div>
           </div>
@@ -2429,7 +2457,7 @@ async function loadFromSheet() {
             </p>
             <div class="list-stack inline-3d561be2a9">
               <button type="button" class="btn btn-primary btn-block-lg" id="btn-yakin">
-                Saya yakin. Saya ingin berubah, dan saya siap menjalani 7 hari ini.
+                Saya yakin. Saya ingin berubah, dan Saya siap menjalani langkah ini sepekan.
               </button>
               <button type="button" class="btn btn-outline btn-block-lg inline-b1f9c302fe" id="btn-ragu">
                 Saya masih ragu. Saya belum siap.
@@ -2463,7 +2491,7 @@ async function loadFromSheet() {
           <div class="card-gate">
             <div class="section-stack inline-d7673a2c0e">
               <p class="font-display inline-c8844e7c21">
-                Tidak apa-apa. Kejujuran Anda barusan jauh lebih berharga daripada centang yang dipaksakan selama 7 hari.
+                Tidak apa-apa. Kejujuran Anda barusan jauh lebih berharga daripada centang yang dipaksakan selama sepekan
               </p>
               <p>
                 Berhenti sejenak untuk menenangkan hati adalah hal yang wajar. Saat belum siap, tidak perlu memaksa diri.
@@ -2504,7 +2532,7 @@ async function loadFromSheet() {
           state.activeDay = unlockedDay;
         }
         const doneCount = countCompleted(journey);
-        const allDone = doneCount >= 28;
+       const allDone = doneCount >= capaian.total;
         const summary = buildSummaryText(journey);
 
         const dayChecked = journey.checklist?.[String(state.activeDay)] || [];
@@ -2521,7 +2549,7 @@ async function loadFromSheet() {
 
         html += `
           <p class="muted wrap-anywhere inline-5f91e54969">
-            ${escapeHtml(getBranchLabel(journey.cabang))} · mulai ${escapeHtml(formatDate(journey.tanggalMulai))} · ${doneCount} dari 28 langkah selesai.
+            ${escapeHtml(getBranchLabel(journey.cabang))} · mulai ${escapeHtml(formatDate(journey.tanggalMulai))} · ${doneCount} dari 42langkah selesai.
             Hari berikutnya terbuka otomatis sesuai tanggal agar ritme 7 hari berjalan bertahap.
           </p>
         `;
@@ -2584,7 +2612,8 @@ async function loadFromSheet() {
 
         // Checklist Items for Active Day
         html += `<div class="list-stack">`;
-        ITEM_KEYS.forEach((key) => {
+              getItemPekan(journey).forEach((item) => {
+          const key = item.key;
           const checked = dayChecked.includes(key);
           html += `
             <div class="checklist-card ${checked ? 'done' : ''}">
@@ -2592,8 +2621,8 @@ async function loadFromSheet() {
                 <span class="check-square">${checked ? ICONS.check : ''}</span>
                 <span class="inline-ec92352525">
                   <span class="inline-bc47d9a3c3">
-                    <span class="text-primary">${ITEM_ICONS[key]}</span>
-                    ${ITEM_LABELS[key]}
+                <span class="text-primary">${ITEM_ICONS[key] || ICONS.check}</span>
+                    ${escapeHtml(item.label || ITEM_LABELS[key] || key)}
                   </span>
                   ${key === 'doa' ? prog.doa.map((doaItem) => `
                     <span class="doa-box inline-21d91b7027">
@@ -2607,6 +2636,7 @@ async function loadFromSheet() {
                                  ${key === 'langkah' ? `<span class="wrap-anywhere inline-479fac01dd">${escapeHtml(tugasPekan)}</span>` : ''}
                   ${key === 'amalan' ? `<span class="wrap-anywhere inline-479fac01dd">${escapeHtml(prog.amalan)}</span>` : ''}
                   ${key === 'muhasabah' ? `<span class="wrap-anywhere inline-479fac01dd">${escapeHtml(prog.muhasabah)}</span>` : ''}
+                 ${item.isi ? `<span class="wrap-anywhere inline-479fac01dd">${escapeHtml(item.isi)}</span>` : ''}
                 </span>
               </button>
             </div>
@@ -2618,7 +2648,7 @@ async function loadFromSheet() {
         if (allDone && !journey.tindakLanjut) {
           html += `
             <div class="card-primary">
-              <h2 class="font-display inline-cd610d6df7">Tujuh hari sudah dilewati. Jujur ya…</h2>
+              <h2 class="font-display inline-cd610d6df7">Sepekan sudah dilewati. Jujur ya…</h2>
               <p class="inline-f7294a838b">Bagaimana resah ekonomi Anda sekarang dibanding seminggu lalu?</p>
               <div class="grid-3">
                 ${['Lebih ringan', 'Sama saja', 'Lebih berat'].map((opt) => `
@@ -2627,8 +2657,8 @@ async function loadFromSheet() {
               </div>
               <p class="inline-b1fefd0aa5">Checklist mana yang paling berat dijalani?</p>
               <div class="grid-2">
-                ${ITEM_KEYS.map((k) => {
-                  const lbl = ITEM_LABELS[k];
+                 ${getItemPekan(journey).map((item) => {
+                  const lbl = item.label;
                   return `<button type="button" class="chip-choice ${state.refleksiBerat === lbl ? 'selected' : ''}" data-ref-berat="${lbl}">${lbl}</button>`;
                 }).join('')}
               </div>
@@ -2643,12 +2673,12 @@ async function loadFromSheet() {
           html += `
             <div class="card-primary">
               <h2 class="font-display inline-81c78a0e6c">
-                <span class="text-primary">${ICONS.book}</span> Refleksi setelah 7 hari
+                <span class="text-primary">${ICONS.book}</span> Refleksi setelah sepekan
               </h2>
               <p class="inline-beb759bead">Resah ekonomi sekarang: <span class="text-primary">${escapeHtml(journey.tindakLanjut.resah)}</span></p>
               <p class="inline-37b2831bea">Checklist paling berat: <span class="text-primary">${escapeHtml(journey.tindakLanjut.berat)}</span></p>
               <p class="muted inline-3cf126afed">
-                Yang paling berat memang yang paling perlu dijaga pelan-pelan. Ulangi program ini dari Hari 1 bila perlu — memantaskan diri itu bukan lomba, melainkan kebiasaan.
+                Yang paling berat memang yang paling perlu dijaga pelan-pelan. Ulangi langkah ini sepekan lagi bila perlu — memantaskan diri itu bukan lomba, melainkan kebiasaan.
               </p>
             </div>
           `;
@@ -2955,7 +2985,37 @@ function showLogin() {
       }
     });
   }
+    const btnLogin = document.getElementById('login-btn');
+  btnLogin.addEventListener('click', async () => {
+    const nama = document.getElementById('login-nama').value.trim();
+    const hp = document.getElementById('login-hp').value.trim();
+    const pin = document.getElementById('login-pin').value.trim();
+    const err = document.getElementById('login-error');
+    err.style.color = '#c0392b';
+    if (!hp) { err.textContent = 'Isi nomor HP Anda dulu.'; return; }
+    if (!/^\d{4,6}$/.test(pin)) { err.textContent = 'PIN harus 4-6 angka.'; return; }
+    btnLogin.disabled = true;
+    btnLogin.textContent = 'Memproses...';
+    err.textContent = '';
+    try {
+      const r = await apiSheet({
+        action: 'login', nama, hp, pin,
+        mentor: localStorage.getItem('auk_mentor') || ''
+      });
+      if (!r.ok) { err.textContent = r.error || 'Gagal masuk. Periksa nomor HP dan PIN.'; return; }
+      localStorage.setItem(SESSION_KEY, JSON.stringify({ hp: r.hp || hp, token: r.token }));
+      div.remove();
+      if (r.asesmen || r.riwayat) gabungDataDariSheet(r);
+      else loadFromSheet();
+    } catch (e) {
+      err.textContent = 'Gagal terhubung. Periksa internet lalu coba lagi.';
+    } finally {
+      btnLogin.disabled = false;
+      btnLogin.textContent = 'Masuk';
+    }
+  });
 }
+
 async function logoutAkun() {
   const sesi = getSession();
   if (!sesi) { showLogin(); return; } // belum login: jangan hapus apa pun
