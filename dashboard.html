@@ -114,6 +114,7 @@ const MODUL = {sukses:['Karakter sukses',17,'tinggi'], gagal:['Karakter gagal',1
 const LABEL = {naik:'Menunggu persetujuan', sapa:'Perlu disapa', jalan:'Sedang berjalan', selesai:'Selesai Langkah 4', belum:'Belum mulai'};
 const NAMA_LANGKAH = ['', 'Mengenali', 'Mengganti', 'Menguatkan', 'Menjaga'];
 let data = [], kunci = '';
+const draf = {};
 
 const program = p => (p.jalan || [])[0];
 const langkah = j => j ? j.hari.reduce((a, b) => a + Math.min(b, 4), 0) : 0;
@@ -134,7 +135,7 @@ function hariSeharusnya(j) {
    const awal = j && (j.mulaiPekan || j.mulai);
   if (!awal) return null;
   const mulai = new Date(awal); mulai.setHours(0,0,0,0);
-  return Math.min(7, Math.max(1, Math.floor((kini - mulai) / 864e5) + 1));
+  return Math.min(7, Math.max(1, Math.floor((new Date().setHours(0,0,0,0) - mulai) / 864e5) + 1));
 }
 
 function status(p) {
@@ -156,6 +157,7 @@ function status(p) {
 function wa(p) {
   let nomor = String(p.hp).replace(/\D/g, '');
   if (nomor.startsWith('0')) nomor = '62' + nomor.slice(1);
+  else if (nomor.startsWith('8')) nomor = '62' + nomor;
   const pesan = `Assalamu'alaikum ${p.nama || ''}, apa kabar? Bagaimana programnya, ada yang bisa dibantu?`;
   return `<a class="wa" href="https://wa.me/${esc(nomor)}?text=${encodeURIComponent(pesan)}" target="_blank" rel="noopener">WhatsApp</a>`;
 }
@@ -229,7 +231,7 @@ function ringkasan() {
 
 function terpilih() {
   const q = $('cari').value.toLowerCase(), f = $('saring').value, t = $('saringTopik').value;
-  const bobot = { sapa:0, jalan:1, belum:2, selesai:3 };
+  const bobot = { naik:0, sapa:1, jalan:2, belum:3, selesai:4 };
   const urut = {
     prioritas: (a, b) => bobot[status(a).kode] - bobot[status(b).kode] || (diam(b) || 0) - (diam(a) || 0),
     nama: (a, b) => String(a.nama).localeCompare(String(b.nama), 'id'),
@@ -283,20 +285,21 @@ function daftar() {
         <span class="redup">${relatif(p.update)}</span>
       </summary>
       <p><span class="redup">${esc(p.hp)}${p.alamat ? ' · ' + esc(p.alamat) : ''} · terakhir disimpan ${tgl(p.update)}</span> ${wa(p)}</p>
-           ${skor}${fakta}${riwayat}
+           <button class="sekunder" data-reset="${esc(p.hp)}">Buat kode reset PIN</button>
+      ${skor}${fakta}${riwayat}
       ${j ? (() => { const u = usulanTugas(p, j); return `
       <div class="tugas">
         <b>Tugas pekan berikutnya</b>
         <span class="redup">Satu tugas yang sama, diulang setiap hari. Usulan di bawah ini dari sistem, ubah seperlunya.</span>
         <label>Tugas</label>
-        <textarea data-tugas="${esc(p.hp)}">${esc(u.teks)}</textarea>
+        <textarea data-tugas="${esc(p.hp)}">${esc(draf['tugas|' + p.hp] ?? u.teks)}</textarea>
         <label>Pesan untuk peserta</label>
-        <textarea data-catatan="${esc(p.hp)}">${esc(u.catatan || '')}</textarea>
+        <textarea data-catatan="${esc(p.hp)}">${esc(draf['catatan|' + p.hp] ?? u.catatan ?? '')}</textarea>
         <div class="baris" style="margin-top:8px">
-          <button data-aksi="disetujui" data-hp="${esc(p.hp)}">Setujui naik + kirim tugas</button>
-          <button class="sekunder" data-aksi="ulang" data-hp="${esc(p.hp)}">Minta ulangi + kirim tugas</button>
+          ${s.kode === 'naik' ? `<button data-aksi="disetujui" data-hp="${esc(p.hp)}">Setujui naik + kirim tugas</button>
+          <button class="sekunder" data-aksi="ulang" data-hp="${esc(p.hp)}">Minta ulangi + kirim tugas</button>` : ''}
           <button class="sekunder" data-aksi="tugas" data-hp="${esc(p.hp)}">Simpan tugas saja</button>
-                    <button class="sekunder" data-reset="${esc(p.hp)}">Buat kode reset PIN</button>
+                    
         </div>
       </div>`; })() : ''}
     </details>`;
@@ -349,6 +352,7 @@ async function muat() {
       + (r.mentor && r.mentor.nama ? ' · Mentor: ' + r.mentor.nama : '');
     isiTopik();
     tampil();
+    return true;
   } catch (e) {
     console.error(e);
     $('pesan').textContent = 'Gagal memuat data. Periksa internet lalu coba lagi.';
@@ -367,8 +371,9 @@ async function kirimKeputusan(hp, keputusan, tombol) {
       body: JSON.stringify({ action:'mentorTugas', key:kunci, hp, keputusan, tugas:teks, catatan }) });
     const r = await res.json();
     if (!r.ok) { $('pesan').textContent = r.error || 'Gagal mengirim.'; tombol.disabled = false; return; }
-    $('pesan').textContent = 'Terkirim.';
-    await muat();
+    delete draf['tugas|' + hp];
+    delete draf['catatan|' + hp];
+    if (await muat()) $('pesan').textContent = 'Terkirim.';
   } catch (e) {
     console.error(e);
     $('pesan').textContent = 'Gagal mengirim. Periksa internet lalu coba lagi.';
@@ -397,6 +402,11 @@ $('daftar').addEventListener('click', async e => {
   } finally {
     r.disabled = false;
   }
+});
+$('daftar').addEventListener('input', e => {
+  const d = e.target.dataset;
+  if (d.tugas !== undefined) draf['tugas|' + d.tugas] = e.target.value;
+  if (d.catatan !== undefined) draf['catatan|' + d.catatan] = e.target.value;
 });
 $('buka').onclick = $('segar').onclick = muat;
 $('kunci').onkeydown = e => { if (e.key === 'Enter') muat(); };
