@@ -959,7 +959,7 @@ async function loadFromSheet() {
       }
 
       function getUnlockDateForDay(journey, dayNum) {
-        const start = getLocalDayStart(journey.tanggalMulai);
+       const start = getLocalDayStart(journey.mulaiPekan || journey.tanggalMulai);
         start.setDate(start.getDate() + (dayNum - 1));
         return formatDate(start.toISOString());
       }
@@ -2899,53 +2899,63 @@ function showLogin() {
         <p id="login-error" style="color:#c0392b;font-size:14px;min-height:20px;margin:0 0 8px"></p>
         <button id="login-btn" class="btn btn-primary" style="width:100%;box-sizing:border-box">Masuk</button>
         <button id="login-skip" class="btn btn-outline" style="width:100%;box-sizing:border-box;margin-top:8px">Nanti saja, pakai di HP ini saja</button>
+                <button id="login-lupa" type="button" style="width:100%;box-sizing:border-box;margin-top:10px;background:none;border:0;color:inherit;opacity:.75;font-size:14px;cursor:pointer;text-decoration:underline">Lupa PIN?</button>
+        <div id="reset-box" hidden style="margin-top:12px;border-top:1px solid #ddd;padding-top:12px">
+          <p style="margin:0 0 10px;font-size:14px;opacity:.75">
+            Hubungi mentor Anda lewat WhatsApp dan minta kode reset. Setelah dapat kodenya, isi di bawah ini.
+          </p>
+          <input id="reset-kode" class="input-text" inputmode="numeric" maxlength="6" placeholder="Kode reset 6 angka dari mentor" style="margin-bottom:10px;width:100%;max-width:100%;box-sizing:border-box;font-size:16px">
+          <input id="reset-pin" class="input-text" inputmode="numeric" type="password" maxlength="6" placeholder="PIN baru 4-6 angka" style="margin-bottom:10px;width:100%;max-width:100%;box-sizing:border-box;font-size:16px">
+          <button id="reset-btn" class="btn btn-primary" style="width:100%;box-sizing:border-box">Atur PIN baru</button>
+        </div>
         <div style="display:flex;align-items:center;gap:10px;margin:16px 0 12px;opacity:.6;font-size:12px">
           <span style="flex:1;height:1px;background:#ccc"></span>atau<span style="flex:1;height:1px;background:#ccc"></span>
         </div>
         <a href="dashboard.html" class="btn btn-outline" style="width:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-decoration:none;text-align:center">Masuk sebagai Mentor</a>
       </div>
-    </div>`;
+        </div>`;
   document.body.appendChild(div);
-  document.body.style.overflow = 'hidden';
 
-  const tutupLogin = () => {
-    div.remove();
-    document.body.style.overflow = '';
-  };
+  document.getElementById('login-skip')
+    .addEventListener('click', () => div.remove());
 
-  document.getElementById('login-skip').onclick = tutupLogin;
+  const btnLupa = document.getElementById('login-lupa');
+  const boxReset = document.getElementById('reset-box');
+  if (btnLupa && boxReset) {
+    btnLupa.addEventListener('click', () => {
+      boxReset.hidden = !boxReset.hidden;
+      if (!boxReset.hidden) document.getElementById('reset-kode').focus();
+    });
+  }
 
-  document.getElementById('login-btn').onclick = async () => {
-    const btn = document.getElementById('login-btn');
-    const err = document.getElementById('login-error');
-    btn.disabled = true; btn.textContent = 'Memproses...'; err.textContent = '';
-    try {
-            const r = await apiSheet({
-        action: 'auth',
-        mentor_id: localStorage.getItem('auk_mentor') || '',
-        nama: document.getElementById('login-nama').value.trim(),
-        hp: document.getElementById('login-hp').value.trim(),
-        pin: document.getElementById('login-pin').value.trim()
-      });
-      if (!r.ok) { err.textContent = r.error || 'Gagal masuk'; return; }
-
-      localStorage.setItem(SESSION_KEY, JSON.stringify({ hp: r.hp, token: r.token }));
-
-      if (!state.asesmen.profil.hp) state.asesmen.profil.hp = r.hp;
-      const namaInput = document.getElementById('login-nama').value.trim();
-      if (namaInput && !state.asesmen.profil.nama) state.asesmen.profil.nama = namaInput;
-
-      tutupLogin();
-      gabungDataDariSheet(r);
-      setAlert('info', r.isNew ? 'Akun dibuat. Data Anda sekarang tersimpan online.' : 'Selamat datang kembali. Data Anda sudah dimuat.');
-    } catch (e) {
-      err.textContent = 'Tidak bisa terhubung. Periksa internet lalu coba lagi.';
-    } finally {
-      btn.disabled = false; btn.textContent = 'Masuk';
-    }
-  };
+  const btnReset = document.getElementById('reset-btn');
+  if (btnReset) {
+    btnReset.addEventListener('click', async () => {
+      const hp = document.getElementById('login-hp').value.trim();
+      const kode = document.getElementById('reset-kode').value.trim();
+      const pin = document.getElementById('reset-pin').value.trim();
+      const err = document.getElementById('login-error');
+      err.style.color = '#c0392b';
+      if (!hp) { err.textContent = 'Isi nomor HP Anda dulu di atas.'; return; }
+      if (!/^\d{6}$/.test(kode)) { err.textContent = 'Kode reset harus 6 angka dari mentor.'; return; }
+      if (!/^\d{4,6}$/.test(pin)) { err.textContent = 'PIN baru harus 4-6 angka.'; return; }
+      btnReset.disabled = true;
+      err.textContent = '';
+      try {
+        const r = await apiSheet({ action: 'resetPin', hp, kode, pin });
+        if (!r.ok) { err.textContent = r.error || 'Gagal mengatur PIN baru.'; return; }
+        err.style.color = '#1f6b4f';
+        err.textContent = 'PIN baru berhasil dibuat. Silakan masuk dengan PIN baru Anda.';
+        document.getElementById('login-pin').value = '';
+        boxReset.hidden = true;
+      } catch (e) {
+        err.textContent = 'Gagal terhubung. Periksa internet lalu coba lagi.';
+      } finally {
+        btnReset.disabled = false;
+      }
+    });
+  }
 }
-
 async function logoutAkun() {
   const sesi = getSession();
   if (!sesi) { showLogin(); return; } // belum login: jangan hapus apa pun
@@ -2988,3 +2998,4 @@ async function logoutAkun() {
       render();
       loadFromSheet();
     })();
+    
