@@ -296,6 +296,7 @@ function daftar() {
           <button data-aksi="disetujui" data-hp="${esc(p.hp)}">Setujui naik + kirim tugas</button>
           <button class="sekunder" data-aksi="ulang" data-hp="${esc(p.hp)}">Minta ulangi + kirim tugas</button>
           <button class="sekunder" data-aksi="tugas" data-hp="${esc(p.hp)}">Simpan tugas saja</button>
+                    <button class="sekunder" data-reset="${esc(p.hp)}">Buat kode reset PIN</button>
         </div>
       </div>`; })() : ''}
     </details>`;
@@ -375,9 +376,27 @@ async function kirimKeputusan(hp, keputusan, tombol) {
   }
 }
 
-$('daftar').addEventListener('click', e => {
+$('daftar').addEventListener('click', async e => {
   const b = e.target.closest('button[data-aksi]');
-  if (b) kirimKeputusan(b.dataset.hp, b.dataset.aksi, b);
+  if (b) { kirimKeputusan(b.dataset.hp, b.dataset.aksi, b); return; }
+
+  const r = e.target.closest('button[data-reset]');
+  if (!r) return;
+  if (!confirm('Buat kode reset PIN untuk peserta ini? Pastikan yang meminta memang pemilik nomornya.')) return;
+  r.disabled = true;
+  try {
+    const res = await fetch(API, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({ action:'mentorResetPin', key:kunci, hp:r.dataset.reset }) });
+    const hasil = await res.json();
+    if (!hasil.ok) { $('pesan').textContent = hasil.error || 'Gagal membuat kode reset.'; return; }
+    $('pesan').textContent = 'Kode reset: ' + hasil.kode + ' — kirim ke peserta lewat WhatsApp. Berlaku 1 jam.';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } catch (err) {
+    console.error(err);
+    $('pesan').textContent = 'Gagal membuat kode reset. Periksa internet lalu coba lagi.';
+  } finally {
+    r.disabled = false;
+  }
 });
 $('buka').onclick = $('segar').onclick = muat;
 $('kunci').onkeydown = e => { if (e.key === 'Enter') muat(); };
