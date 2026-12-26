@@ -186,7 +186,7 @@ const USULAN = [
 function usulanTugas(p, j) {
   if (j && j.tugasMentor && j.tugasMentor.teks) return j.tugasMentor;
   const terburuk = Object.values(p.nilai || {})
-    .flatMap(v => v.terburuk || [])
+       .flatMap(v => v?.terburuk || [])
     .sort((a, b) => b.skor - a.skor)[0];
   const cocok = terburuk && USULAN.find(([pola]) => pola.test(terburuk.label));
   return {
