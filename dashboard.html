@@ -299,7 +299,7 @@ function daftar() {
           ${s.kode === 'naik' ? `<button data-aksi="disetujui" data-hp="${esc(p.hp)}">Setujui naik + kirim tugas</button>
           <button class="sekunder" data-aksi="ulang" data-hp="${esc(p.hp)}">Minta ulangi + kirim tugas</button>` : ''}
           <button class="sekunder" data-aksi="tugas" data-hp="${esc(p.hp)}">Simpan tugas saja</button>
-                    
+                    <button class="sekunder" data-reset="${esc(p.hp)}">Buat kode reset PIN</button>          
         </div>
       </div>`; })() : ''}
     </details>`;
