@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memantaskan Diri — Alat Ukur Kesuksesan</title>
+<meta name="description" content="Bercermin dengan jujur, kenali penghambat langkahmu, lalu benahi satu per satu lewat Program 4 Langkah dan muhasabah harian.">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Manrope:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--night:#0c2a22;--deep:#081e18;--ivory:#f8f4ea;--paper:#fffdf7;--ink:#1c2b25;--muted:#5d6a62;--gold:#b8924a;--gold-l:#e3c887;--line:#ddd0b3;--serif:'Cormorant Garamond',Georgia,serif}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font:400 16px/1.75 Manrope,system-ui,sans-serif;background:var(--ivory);color:var(--ink);overflow-x:hidden}
+.wrap{max-width:1060px;margin:auto;padding:0 22px}
+h1,h2,h3{font-family:var(--serif);font-weight:600;line-height:1.15;text-wrap:balance}
+h1{font-size:clamp(40px,6.4vw,70px)}
+h2{font-size:clamp(32px,4.6vw,48px);margin-bottom:14px}
+h3{font-size:23px;margin-bottom:6px}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.dark{background:radial-gradient(circle at 50% 0,#17463a,var(--night) 45%,var(--deep));color:var(--ivory)}
+nav{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:20px 0;border-bottom:1px solid #e3c88740}
+.brand{font:600 22px var(--serif);text-decoration:none;color:var(--gold-l)}
+.btn{display:inline-block;padding:14px 28px;border-radius:3px;background:linear-gradient(135deg,#ecd596,#b8924a);color:var(--deep);font-weight:700;font-size:14.5px;text-decoration:none;transition:filter .2s}
+.btn:hover{filter:brightness(1.08)}
+.ghost{background:none;border:1px solid var(--gold);color:inherit}
+.sm{padding:9px 18px;font-size:13px}
+.hero{text-align:center;padding:60px 0 80px}
+.arch{max-width:780px;margin:auto;padding:80px 34px 44px;border:1px solid #e3c88766;border-radius:390px 390px 6px 6px;box-shadow:inset 0 0 0 8px transparent,0 0 0 9px #e3c88714}
+.lead{max-width:590px;margin:22px auto 30px;color:#d5ddd5}
+.cta{display:flex;justify-content:center;flex-wrap:wrap;gap:12px}
+.note{margin-top:22px;font-size:13px;color:#b9c7be}
+section{padding:78px 0}
+.head{text-align:center;max-width:680px;margin:0 auto 42px}
+.head p,.item p,details p,.shot p{color:var(--muted)}
+.mirror{background:var(--paper);border:1px solid var(--line);outline:1px solid var(--line);outline-offset:6px;padding:36px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.opt{font:500 14.5px Manrope,sans-serif;color:var(--ink);text-align:left;padding:14px 16px;background:none;border:1px solid var(--line);cursor:pointer}
+.opt:hover,.opt.on{border-color:var(--gold);background:#f3ead5}
+#result{margin-top:24px;padding-top:22px;border-top:1px solid var(--gold)}
+#result p{margin:6px 0 18px}
+.list{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));column-gap:48px}
+.item{padding:26px 0;border-top:1px solid var(--line)}
+.item small{display:block;color:#8a6a2a;font-weight:700;margin-bottom:8px}
+.seal{margin-top:30px;padding:28px;border:1px solid var(--gold);text-align:center}
+.dark .item{border-color:#e3c88740}
+.dark .item p,.dark .head p{color:#c5d1c9}
+.dark h3{color:var(--gold-l)}
+.num{font:italic 500 46px var(--serif);color:var(--gold)}
+.habits{text-align:center;margin-top:30px;color:var(--gold-l);font:italic 500 21px/1.9 var(--serif)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;margin-top:44px}
+.two div{padding:28px;border:1px solid #e3c88740}
+.two div+div{border-color:var(--gold);background:#e3c88712}
+.two ul{padding-left:18px;margin-top:10px}
+
+/* SLIDER & KOTAK GAMBAR */
+.slider-wrap{position:relative;max-width:440px;margin:0 auto}
+.shots{display:flex;gap:0;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;-ms-overflow-style:none}
+.shots::-webkit-scrollbar{display:none}
+.shot{flex:0 0 100%;scroll-snap-align:center;text-align:center;padding:0 6px}
+.img-box{position:relative;cursor:zoom-in;overflow:hidden;border:1px solid var(--gold);border-radius:6px;margin-bottom:16px;background:#eee5d0}
+.img-box img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;object-position:top;transition:transform .3s ease}
+.img-box:hover img{transform:scale(1.03)}
+.zoom-hint{position:absolute;right:10px;bottom:10px;background:#0c2a22cc;color:var(--ivory);font-size:12px;padding:4px 10px;border-radius:4px;pointer-events:none}
+.slide-btn{position:absolute;top:calc(50% - 48px);transform:translateY(-50%);width:40px;height:40px;border-radius:50%;border:1px solid var(--gold);background:var(--paper);color:var(--ink);font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px #0002;z-index:2;transition:background .2s}
+.slide-btn:hover{background:#f3ead5}
+.slide-prev{left:-18px}
+.slide-next{right:-18px}
+.dots{display:flex;justify-content:center;gap:8px;margin-top:14px}
+.dot{width:9px;height:9px;border-radius:50%;border:1px solid var(--gold);background:none;cursor:pointer;padding:0}
+.dot.on{background:var(--gold)}
+
+/* MENTOR CARD */
+.mentor-card{display:grid;grid-template-columns:280px 1fr;gap:36px;align-items:center;background:var(--paper);border:1px solid var(--gold);outline:1px solid var(--line);outline-offset:6px;padding:36px}
+.mentor-photo-wrap{border:1px solid var(--gold);border-radius:6px;overflow:hidden;background:#0c2a22;aspect-ratio:3/4}
+.mentor-photo-wrap img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.mentor-tag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#8a6a2a;border-bottom:1px solid var(--gold);padding-bottom:4px;margin-bottom:12px}
+.mentor-name{font:600 clamp(26px,3.2vw,34px)/1.2 var(--serif);color:var(--night);margin-bottom:4px}
+.mentor-alias{font:italic 600 20px var(--serif);color:#8a6a2a;margin-bottom:6px}
+.mentor-role{font-size:14.5px;font-weight:700;color:var(--ink);margin-bottom:16px}
+.mentor-bio{color:var(--muted);margin-bottom:20px;font-size:15px}
+.mentor-creds{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;padding-top:18px;border-top:1px solid var(--line)}
+.cred-item{background:#f8f4ea;border:1px solid var(--line);padding:12px 14px;border-radius:4px;font-size:13.5px;line-height:1.45;color:var(--ink)}
+.cred-item strong{display:block;color:#8a6a2a;font-size:13px;margin-bottom:2px}
+
+/* LIGHTBOX / MODAL ZOOM */
+.lightbox{position:fixed;inset:0;background:#081e18ee;display:none;flex-direction:column;align-items:center;justify-content:center;z-index:999;padding:16px}
+.lightbox.open{display:flex}
+.lb-controls{position:absolute;top:16px;right:16px;display:flex;gap:8px;z-index:10}
+.lb-btn{background:#fffdf722;border:1px solid var(--gold-l);color:var(--ivory);padding:8px 14px;border-radius:4px;font:600 14px Manrope,sans-serif;cursor:pointer}
+.lb-btn:hover{background:var(--gold);color:var(--deep)}
+.lb-stage{width:100%;height:80vh;display:flex;align-items:center;justify-content:center;overflow:auto;cursor:grab}
+.lb-stage:active{cursor:grabbing}
+.lb-stage img{max-width:92%;max-height:78vh;border:1px solid var(--gold);border-radius:6px;transition:transform .2s ease;transform-origin:center center}
+.lb-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:1px solid var(--gold-l);background:#0c2a22cc;color:var(--ivory);font-size:24px;cursor:pointer}
+.lb-prev{left:14px}
+.lb-next{right:14px}
+.lb-caption{margin-top:12px;color:var(--ivory);font-size:14px;text-align:center}
+
+blockquote{font:italic 500 clamp(26px,4vw,40px)/1.4 var(--serif);text-align:center;max-width:780px;margin:auto}
+cite{display:block;margin-top:18px;font:500 14px Manrope,sans-serif;color:var(--gold-l)}
+.narrow{max-width:760px}
+details{border-bottom:1px solid var(--line);padding:20px 0}
+summary{font:600 22px var(--serif);cursor:pointer}
+details p{margin-top:8px}
+footer{text-align:center;padding:30px 20px 100px;font-size:14px;color:var(--muted)}
+.float{position:fixed;right:16px;bottom:16px;box-shadow:0 8px 24px #0005;display:none}
+@media(max-width:720px){
+  .mentor-card{grid-template-columns:1fr;padding:24px 18px;gap:24px}
+  .mentor-photo-wrap{max-width:260px;margin:0 auto;width:100%}
+}
+@media(max-width:600px){
+  .arch{padding:66px 20px 34px}
+  .mirror{padding:24px 18px}
+  section{padding:58px 0}
+  .float{left:16px;text-align:center}
+  .slide-prev{left:4px}
+  .slide-next{right:4px}
+}
+</style>
+</head>
+<body>
+
+<header class="dark">
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="#">Memantaskan Diri</a>
+      <a class="btn ghost sm" href="https://alat-ukur-kesuksesan.vercel.app/">Coba Gratis</a>
+    </nav>
+    <div class="hero">
+      <div class="arch">
+        <h1>Sudah berusaha sekuat tenaga, mengapa langkah masih di situ-situ saja?</h1>
+        <p class="lead">Boleh jadi yang menahanmu bukan kurang kerja keras, melainkan kebiasaan halus, gengsi, dan Sifat 20 yang terus berulang tanpa disadari. Mulailah dengan 5 menit untuk melihat dirimu apa adanya.</p>
+        <div class="cta">
+          <a class="btn" href="https://alat-ukur-kesuksesan.vercel.app/">Mulai Bercermin Sekarang</a>
+          <a class="btn ghost" href="#modul">Lihat yang Diukur</a>
+        </div>
+        <p class="note">Gratis dicoba, tanpa instal aplikasi, privasi muhasabah terjaga, bisa sinkron antar HP.</p>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="wrap">
+  <div class="head"><h2>Apa yang diam-diam mengganjal di hatimu?</h2><p>Akui satu saja. Perubahan sering berawal dari keberanian menyebut apa yang selama ini dipendam.</p></div>
+  <div class="mirror">
+    <div class="opts">
+      <button class="opt" data-k="0">Rezeki terasa seret</button>
+      <button class="opt" data-k="1">Usaha jalan di tempat</button>
+      <button class="opt" data-k="2">Rumah tangga kurang tenang</button>
+      <button class="opt" data-k="3">Anak sulit diarahkan</button>
+      <button class="opt" data-k="4">Hati mudah gelisah</button>
+      <button class="opt" data-k="5">Ibadah sulit istiqamah</button>
+      <button class="opt" data-k="6">Doa terasa belum terjawab</button>
+      <button class="opt" data-k="7">Terbebani utang menumpuk</button>
+    </div>
+    <div id="result" hidden aria-live="polite">
+      <h3 id="rt"></h3><p id="rd"></p>
+      <a class="btn" href="https://alat-ukur-kesuksesan.vercel.app/">Ya, Saya Mau Jujur pada Diri</a>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="modul">
+  <div class="head"><h2>Enam cermin untuk mengenal dirimu</h2><p>Bukan untuk dipamerkan, bukan pula untuk menghakimi. Skor 1–10 menjadi peta jujur: mana modal kuatmu, dan mana yang perlu dibenahi lebih dulu.</p></div>
+  <div class="list">
+    <div class="item"><small>17 indikator, skala 10 terbaik</small><h3>Karakter Orang Sukses</h3><p>Kebaikan apa yang sudah tumbuh dalam dirimu? Disiplin, amanah, jujur, tekun, fokus, syukur, dan semangat belajar.</p></div>
+    <div class="item"><small>17 indikator, skala 1 terbaik</small><h3>Karakter Orang Gagal</h3><p>Apa yang diam-diam menghambat? Malas, menunda, mengeluh, beralasan, iri, dengki, hingga mudah tersinggung dan pemarah.</p></div>
+    <div class="item"><small>3 level, 19 indikator</small><h3>Thermostat Mental</h3><p>Seberapa kuat mentalmu menghadapi malu, gengsi, minder, diremehkan (Level 2), hingga sombong dan merasa pintar (Level 3)?</p></div>
+    <div class="item"><small>9 indikator, skala 10 terbaik</small><h3>Kemandirian Dasar</h3><p>Tanggung jawab besar dilatih dari hal kecil: merapikan tempat tidur, mencuci piring, memasak, dan membersihkan ruangan.</p></div>
+    <div class="item"><small>20 indikator, skala 1 terbaik</small><h3>Sifat 20</h3><p>Reaksi halus yang menguras ketenangan: baper, menggerutu, jengkel, ketus, cemberut, gundah, hingga mudah terpancing marah.</p></div>
+    <div class="item"><small>Refleksi dan privasi</small><h3>Terbawa Fakta &amp; Muhasabah Dosa</h3><p>Seberapa sering kalimat “ekonomi sedang lesu” menghentikanmu? Tersedia pula ruang pribadi untuk merenungi kebiasaan buruk yang ingin ditinggalkan.</p></div>
+  </div>
+  <div class="seal"><h3>Jujurlah, ini ruangmu</h3><p>Catatan <em>Muhasabah Dosa / Kemaksiatan</em> dan curhat pribadi <strong>tidak pernah disimpan ke browser dan tidak ikut tersalin</strong> di ringkasan mana pun. Ini urusanmu dengan dirimu sendiri dan Allah.</p></div>
+</section>
+
+<section class="dark" id="cara">
+  <div class="wrap">
+    <div class="head"><h2>Tahu saja belum cukup. Saatnya berubah.</h2><p>Sebelum memulai, ada satu gerbang: <em>“Berhenti Dulu, Jujur Dulu.”</em> Belum siap, boleh jeda. Jika siap, hasil ukurmu menjadi aksi ringan selama 7 hari per pekan.</p></div>
+    <div class="list">
+      <div class="item"><div class="num">1</div><h3>Mengenali</h3><p>Lihat polamu dengan jujur. Yang utama sadar dulu, belum harus sempurna.</p></div>
+      <div class="item"><div class="num">2</div><h3>Mengganti</h3><p>Jauhi satu pemicu lama, hadirkan reaksi baru yang lebih tenang setiap hari.</p></div>
+      <div class="item"><div class="num">3</div><h3>Menguatkan</h3><p>Tetap jalankan komitmen, sekalipun sedang lelah, kesal, atau keadaan tidak enak.</p></div>
+      <div class="item"><div class="num">4</div><h3>Menjaga</h3><p>Kebaikan menjadi bagian dirimu, berjalan tanpa diingatkan, bahkan menular ke orang lain.</p></div>
+    </div>
+    <p class="habits">Doa pagi sesuai keresahan, satu tugas pekan ini, amalan kebiasaan, muhasabah malam. Di akhir pekan, capaian minimal 70% membuka jalan untuk mengajukan naik langkah ke mentor. Jika belum ditinjau dalam 3 hari, kamu boleh lanjut.</p>
+    <div class="two">
+      <div><h3>Yang biasanya terjadi</h3><ul><li>Semangat tiga hari sesudah tes atau seminar, lalu kembali ke pola lama.</li><li>Tahu hasil kepribadian, tetapi bingung mulai dari mana.</li><li>Memaksa berubah sekaligus, akhirnya menyerah.</li></ul></div>
+      <div><h3>Di Memantaskan Diri</h3><ul><li>Hari berikutnya terbuka <strong>otomatis sesuai tanggal</strong> agar ritme terjaga.</li><li>Belum 70%? Ulangi pekan ini dengan tenang, tanpa merasa gagal.</li><li>Mentor dapat memantau progres dan menyesuaikan tugas dengan kondisimu.</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap">
+  <div class="head"><h2>Teman muhasabah dalam genggaman</h2><p>Ringan, bersih, mendukung mode gelap, dan bisa dicetak atau disimpan sebagai PDF.</p></div>
+  <div class="slider-wrap">
+    <button class="slide-btn slide-prev" id="prevSlide" aria-label="Gambar sebelumnya">‹</button>
+    <div class="shots" id="slider">
+      <figure class="shot">
+        <div class="img-box" data-idx="0">
+          <img src="https://i.imgur.com/fruIAVx.png" alt="Tampilan awal Alat Ukur Kesuksesan">
+          <span class="zoom-hint">Klik untuk zoom</span>
+        </div>
+        <h3>Mulai dari keresahan</h3>
+        <p>Pilih 1 dari 8 topik, atau langsung isi 6 bagian ukur.</p>
+      </figure>
+      <figure class="shot">
+        <div class="img-box" data-idx="1">
+          <img src="https://i.imgur.com/mnQZF4W.png" alt="Hasil pengukuran diri">
+          <span class="zoom-hint">Klik untuk zoom</span>
+        </div>
+        <h3>Lihat prioritasmu</h3>
+        <p>Rata-rata tiap bagian dan 3 sifat teratas untuk dibenahi dulu.</p>
+      </figure>
+      <figure class="shot">
+        <div class="img-box" data-idx="2">
+          <img src="https://i.imgur.com/iwhG8yK.png" alt="Program 4 Langkah">
+          <span class="zoom-hint">Klik untuk zoom</span>
+        </div>
+        <h3>Jalani perubahannya</h3>
+        <p>Checklist harian, doa latin beserta arti, amalan, dan muhasabah malam.</p>
+      </figure>
+    </div>
+    <button class="slide-btn slide-next" id="nextSlide" aria-label="Gambar berikutnya">›</button>
+    <div class="dots" id="dots"></div>
+  </div>
+</section>
+
+<section class="dark">
+  <blockquote class="wrap">“Allah tidak mengubah keadaan suatu kaum sampai mereka mengubah apa yang ada pada diri mereka sendiri.”<cite>QS. Ar-Ra’d: 11</cite></blockquote>
+</section>
+
+<!-- BAGIAN MENTOR -->
+<section class="wrap" id="mentor">
+  <div class="head">
+    <h2>Didampingi mentor yang berpengalaman</h2>
+    <p>Perubahan terasa lebih terarah saat ada yang membantu memantau progres dan menyesuaikan langkah dengan kondisimu.</p>
+  </div>
+  <div class="mentor-card">
+    <div class="mentor-photo-wrap">
+      <!-- Ganti src dengan link foto mentor Anda -->
+      <img src="https://i.imgur.com/oMgXWLo.jpeg" alt="H. Yedi Jupriadi (Coach Bill)">
+    </div>
+    <div>
+      <span class="mentor-tag">Mentor &amp; Penulis</span>
+      <h3 class="mentor-name">H. Yedi Jupriadi, S.Sos., M.Si., M.M., CH., CHt., CI., NNLP, CPC, CCC, CCP, CMK5R.</h3>
+      <div class="mentor-alias">Coach Bill</div>
+      <div class="mentor-role">Business &amp; Life Coach &bull; Mentor Bisnis Syariah</div>
+      <p class="mentor-bio">Meneliti dan mengembangkan gagasan komunikasi profetik sejak 2017. Beliau menyusun buku <em>“Ilmu Komunikasi: Metode Merawat”</em> dari Al-Qur’an, As-Sunnah, dan kitab-kitab para ulama, dengan harapan ilmu komunikasi tidak hanya dipahami, tetapi juga dipraktikkan — di rumah, di tempat kerja, dan di tengah masyarakat.</p>
+      <div class="mentor-creds">
+        <div class="cred-item">
+          <strong>Pengabdian</strong>
+          20 tahun mengabdi di Direktorat Jenderal Pajak (DJP).
+        </div>
+        <div class="cred-item">
+          <strong>Praktisi Bisnis</strong>
+          Mengelola 8 unit bisnis.
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap narrow">
+  <div class="head"><h2>Mungkin kamu bertanya</h2></div>
+  <details><summary>Apakah ini tes kepribadian?</summary><p>Bukan. Hasilnya tidak berhenti di label, tetapi menjadi cermin yang diwujudkan dalam tugas perbaikan harian selama sepekan.</p></details>
+  <details><summary>Harus daftar akun atau punya mentor?</summary><p>Tidak harus. Pilih “pakai di HP ini saja” untuk langsung mencoba. Jika ingin data tersimpan online dan didampingi mentor, masuk dengan nomor HP dan PIN buatanmu.</p></details>
+  <details><summary>Apakah catatan pribadi dan dosa saya aman?</summary><p>Kolom Muhasabah Dosa / Kemaksiatan dan catatan curhat pribadi tidak disimpan ke browser, tidak dikirim ke server, dan tidak ikut tersalin saat kamu menyalin ringkasan. Jika kamu masuk dengan nomor HP, data profil, skor, dan jawaban program disimpan online agar bisa dipulihkan dan dipantau mentor.</p></details>
+  <details><summary>Bagaimana jika belum mencapai 70%?</summary><p>Tidak ada hukuman. Ulangi langkah yang sama di pekan berikutnya sampai fondasinya matang.</p></details>
+</section>
+
+<section class="dark">
+  <div class="wrap head" style="margin-bottom:0">
+    <h2>Setahun lagi, ingin menjadi pribadi seperti apa?</h2>
+    <p style="margin-bottom:28px">Tak perlu menunggu sempurna. Awali dengan 5 menit kejujuran hari ini, lalu satu perbaikan kecil esok hari.</p>
+    <div class="cta">
+      <a class="btn" href="https://alat-ukur-kesuksesan.vercel.app/">Mulai Perubahan Saya</a>
+      <a class="btn ghost" href="https://wa.me/6285794506290?text=Assalamualaikum%2C%20saya%20ingin%20bertanya%20tentang%20Program%20Memantaskan%20Diri" target="_blank" rel="noopener">Tanya via WhatsApp</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- Modal Lightbox untuk Zoom -->
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Pratinjau gambar">
+  <div class="lb-controls">
+    <button class="lb-btn" id="zoomOut" aria-label="Perkecil">-</button>
+    <button class="lb-btn" id="zoomReset">100%</button>
+    <button class="lb-btn" id="zoomIn" aria-label="Perbesar">+</button>
+    <button class="lb-btn" id="lbClose" aria-label="Tutup">Tutup ×</button>
+  </div>
+  <button class="lb-nav lb-prev" id="lbPrev" aria-label="Sebelumnya">‹</button>
+  <div class="lb-stage" id="lbStage">
+    <img id="lbImg" src="" alt="">
+  </div>
+  <button class="lb-nav lb-next" id="lbNext" aria-label="Berikutnya">›</button>
+  <p class="lb-caption" id="lbCaption"></p>
+</div>
+
+<footer>Dibuat oleh <a href="https://www.kaffahmedia.web.id/" target="_blank" rel="noopener">KaffahMedia</a>, WhatsApp <a href="https://wa.me/6285794506290" target="_blank" rel="noopener">085794506290</a></footer>
+<a class="btn float" id="float" href="https://alat-ukur-kesuksesan.vercel.app/">Mulai Bercermin</a>
+
+<script>
+const data=[
+['Rezeki: menutup kebocoran halus','Telusuri apakah penghasilan habis karena gengsi, keinginan sesaat, malu menawarkan usaha, utang yang belum tercatat, atau kebiasaan mengeluh.'],
+['Usaha: terbawa fakta atau menunda perbaikan?','Cek seberapa sering kalimat “ekonomi sedang lesu” menyedot energimu, lalu latih keberanian menawarkan produk tanpa gengsi.'],
+['Rumah tangga: meredakan ego','Bukan mencari siapa yang salah, melainkan mengenali pemicu ketus, mudah tersinggung, atau merasa kurang dihargai.'],
+['Pengasuhan: teladan lebih kuat dari omelan','Lihat apakah arahan ke anak sering keluar saat emosi, lalu bangun latihan kemandirian dan waktu hadir tanpa HP.'],
+['Hati: memutus siklus cemas','Kenali pemicu gundah, iri, atau baper, lalu arahkan pada dzikir, syukur, dan melepas yang di luar kendalimu.'],
+['Ibadah: mulai dari langkah terkecil','Cari tahu apakah penghambatnya kebiasaan menunda, target awal terlalu berat, atau layar HP menjelang waktu shalat.'],
+['Doa: menyandingkan harap dengan ikhtiar','Rapikan isi doa, bersihkan ganjalan hati atau hak orang lain, dan jaga langkah nyata yang sejalan.'],
+['Utang: hadapi angkanya','Ubah takut dan malu menjadi daftar tertulis yang jelas, komunikasi jujur, dan cicilan yang realistis.']];
+const $=id=>document.getElementById(id),opts=document.querySelectorAll('.opt');
+opts.forEach(b=>b.onclick=()=>{
+  opts.forEach(o=>o.classList.toggle('on',o===b));
+  [$('rt').textContent,$('rd').textContent]=data[b.dataset.k];
+  $('result').hidden=false;
+});
+addEventListener('scroll',()=>$('float').style.display=scrollY>700?'block':'none',{passive:true});
+
+// Logic Slider
+const slider=$('slider'),shots=slider.querySelectorAll('.shot'),dotsWrap=$('dots');
+let curSlide=0;
+shots.forEach((_,i)=>{
+  const d=document.createElement('button');
+  d.className='dot'+(i===0?' on':'');
+  d.setAttribute('aria-label','Ke slide '+(i+1));
+  d.onclick=()=>goSlide(i);
+  dotsWrap.appendChild(d);
+});
+const dots=dotsWrap.querySelectorAll('.dot');
+function goSlide(i){
+  curSlide=(i+shots.length)%shots.length;
+  slider.scrollTo({left:curSlide*slider.clientWidth,behavior:'smooth'});
+  dots.forEach((d,idx)=>d.classList.toggle('on',idx===curSlide));
+}
+$('prevSlide').onclick=()=>goSlide(curSlide-1);
+$('nextSlide').onclick=()=>goSlide(curSlide+1);
+slider.addEventListener('scroll',()=>{
+  const i=Math.round(slider.scrollLeft/slider.clientWidth);
+  if(i!==curSlide){curSlide=i;dots.forEach((d,idx)=>d.classList.toggle('on',idx===i));}
+},{passive:true});
+
+// Logic Lightbox Zoom
+const lb=$('lightbox'),lbImg=$('lbImg'),lbCap=$('lbCaption'),zoomReset=$('zoomReset');
+let scale=1,lbIdx=0;
+const imgs=[...document.querySelectorAll('.img-box img')];
+
+function updateZoom(){
+  lbImg.style.transform=`scale(${scale})`;
+  zoomReset.textContent=Math.round(scale*100)+'%';
+}
+function openLb(i){
+  lbIdx=(i+imgs.length)%imgs.length;
+  lbImg.src=imgs[lbIdx].src;
+  lbImg.alt=imgs[lbIdx].alt;
+  lbCap.textContent=imgs[lbIdx].alt;
+  scale=1;updateZoom();
+  lb.classList.add('open');
+  document.body.style.overflow='hidden';
+}
+function closeLb(){
+  lb.classList.remove('open');
+  document.body.style.overflow='';
+}
+document.querySelectorAll('.img-box').forEach(box=>{
+  box.onclick=()=>openLb(+box.dataset.idx);
+});
+$('lbClose').onclick=closeLb;
+$('zoomIn').onclick=()=>{scale=Math.min(3,scale+0.25);updateZoom();};
+$('zoomOut').onclick=()=>{scale=Math.max(0.5,scale-0.25);updateZoom();};
+zoomReset.onclick=()=>{scale=1;updateZoom();};
+$('lbPrev').onclick=()=>openLb(lbIdx-1);
+$('lbNext').onclick=()=>openLb(lbIdx+1);
+lb.onclick=e=>{if(e.target===lb||e.target===$('lbStage'))closeLb();};
+document.addEventListener('keydown',e=>{
+  if(!lb.classList.contains('open'))return;
+  if(e.key==='Escape')closeLb();
+  if(e.key==='ArrowLeft')openLb(lbIdx-1);
+  if(e.key==='ArrowRight')openLb(lbIdx+1);
+});
+</script>
+</body>
+</html>
