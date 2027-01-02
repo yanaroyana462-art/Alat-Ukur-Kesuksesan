@@ -1599,7 +1599,145 @@ function finishQuestions() {
   state.refleksiBerat = '';
   goTo('cermin');
 }
+function buildAsesmenSummaryText() {
+  const lines = [];
+  lines.push('*HASIL ALAT UKUR KESUKSESAN — LENGKAP*');
+  if (state.asesmen.profil.nama) lines.push(`Nama: ${state.asesmen.profil.nama}`);
+  if (state.asesmen.profil.alamat) lines.push(`Alamat: ${state.asesmen.profil.alamat}`);
+  if (state.asesmen.profil.hp) lines.push(`HP: ${state.asesmen.profil.hp}`);
+  if (state.asesmen.updatedAt) lines.push(`Diperbarui: ${formatDate(state.asesmen.updatedAt)}`);
+  lines.push('');
+  UKUR_MODUL.forEach((mod) => {
+    const st = getModulStats(mod);
+    const avgStr = st.count > 0 ? st.avg.toFixed(1) : '-';
+    const ket = mod.direction === 'higher_better' ? '10 terbaik' : '1 terbaik';
+    lines.push(`*${mod.title}* (${st.count}/${st.total} diisi · rata-rata: ${avgStr}/10 · ${ket})`);
+    const top = [...st.items]
+      .filter((it) => typeof state.asesmen.skor[it.key] === 'number')
+      .sort((a, b) => mod.direction === 'higher_better'
+        ? state.asesmen.skor[a.key] - state.asesmen.skor[b.key]
+        : state.asesmen.skor[b.key] - state.asesmen.skor[a.key])
+      .slice(0, 3);
+    if (top.length > 0) {
+      lines.push('  Prioritas perbaikan: ' + top.map((it) => `${it.label} (${state.asesmen.skor[it.key]})`).join(', '));
+    }
+    lines.push('');
+  });
+  const faktaDipilih = state.asesmen.terbawaFakta.map((i) => TERBAWA_FAKTA_ITEMS[i]).filter(Boolean);
+  lines.push(`*Terbawa Fakta*: ${faktaDipilih.length > 0 ? faktaDipilih.join(', ') : 'Tidak ada yang dipilih'}`);
+  lines.push('');
+  lines.push('(Catatan muhasabah dosa tidak ikut disalin demi privasi Anda.)');
+  lines.push('— Dibuat dengan Alat Ukur Kesuksesan oleh KaffahMedia');
+  return lines.join('\n');
+}
 
+function fallbackCopy(text, cb) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.classList.add('clipboard-proxy');
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
+  } catch {
+    ok = false;
+  }
+  document.body.removeChild(ta);
+  cb(ok);
+}
+
+function goTo(viewName) {
+  state.view = viewName;
+  render();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function startNewJourney(resahId) {
+  state.draftResah = (typeof resahId === 'string' && resahId) ? resahId : 'ekonomi';
+  state.draftCabang = '';
+  state.draftJawaban = {};
+  state.qIndex = 0;
+  state.privateNote = '';
+  clearAlert();
+  goTo('cabang');
+}
+
+function pickBranch(cabangId) {
+  state.draftCabang = cabangId;
+  state.draftJawaban = {};
+  state.qIndex = 0;
+  state.privateNote = '';
+  goTo('tanya');
+}
+
+function updateActiveJourney(updater, successMessage) {
+  const record = getActiveRecord();
+  if (!record) return false;
+  const updatedData = { ...updater(record.data), updatedAt: new Date().toISOString() };
+  const nextList = state.riwayat.map((item) => item.id === record.id ? { ...item, data: updatedData } : item);
+  const ok = persistRiwayat(nextList);
+  if (ok) {
+    if (successMessage) {
+      setAlert('info', successMessage);
+    } else if (state.alert?.type === 'error') {
+      clearAlert();
+    }
+  }
+  render();
+  return ok;
+}
+
+function openJourney(id) {
+  const found = state.riwayat.find((r) => r.id === id);
+  if (!found) return;
+  state.activeId = found.id;
+  clearAlert();
+  if (found.data.gerbang?.status === 'ragu') {
+    goTo('jeda');
+  } else if (found.data.gerbang?.status === 'yakin') {
+    const unlocked = getUnlockedDay(found.data);
+    let targetDay = 1;
+    while (targetDay < unlocked && isDayDone(found.data, targetDay)) {
+      targetDay += 1;
+    }
+    state.activeDay = targetDay;
+    goTo('program');
+  } else {
+    goTo('cermin');
+  }
+}
+
+function confirmDelete(id) {
+  state.modal = { type: 'delete', id };
+  renderModal();
+}
+
+function confirmResetAsesmen() {
+  state.modal = { type: 'reset_asesmen' };
+  renderModal();
+}
+
+function closeModal() {
+  state.modal = null;
+  renderModal();
+}
+
+function executeDelete(id) {
+  const nextList = state.riwayat.filter((r) => r.id !== id);
+  const ok = persistRiwayat(nextList);
+  state.modal = null;
+  if (ok) {
+    clearAlert();
+    if (state.activeId === id) {
+      state.activeId = nextList.length > 0 ? nextList[0].id : null;
+      state.view = 'resah';
+    }
+  }
+  renderModal();
+  render();
+}
 function executeResetAsesmen() {
   state.asesmen = {
     profil: { nama: '', alamat: '', hp: '' },
@@ -2477,32 +2615,36 @@ if (footerCount) footerCount.textContent = `${d2}/${t2}`;
         document.getElementById('btn-jeda-gerbang').addEventListener('click', () => goTo('gerbang'));
       }
 
-     const prog = PROGRAM[journey.cabang];
-if (!prog) {
-  goTo('resah');
-  return;
-}
-const komitmenOpts = getKomitmenForJourney(journey);
+  function renderProgram(container) {
+  const journey = getActiveJourney();
+  if (!journey) {
+    goTo('resah');
+    return;
+  }
+  const prog = PROGRAM[journey.cabang];
+  if (!prog) {
+    goTo('resah');
+    return;
+  }
+  const komitmenOpts = getKomitmenForJourney(journey);
+  const langkahInfo = getLangkahInfo(journey);
+  const capaian = getCapaianPekan(journey);
+  const tugasMentorAktif = (journey.tugasMentor
+    && Number(journey.tugasMentor.untukLangkah) === langkahInfo.nomor
+    && Number(journey.tugasMentor.untukPekan) === (Number(journey.pekan) || 1))
+    ? journey.tugasMentor
+    : null;
+  const tugasPekan = tugasMentorAktif?.teks || journey.komitmen || 'Pilih satu komitmen di atas, itulah tugas yang diulang setiap hari pekan ini.';
+  const unlockedDay = getUnlockedDay(journey);
+  if (state.activeDay > unlockedDay) {
+    state.activeDay = unlockedDay;
+  }
+  const isPastDay = state.activeDay < unlockedDay;
+  const doneCount = countCompleted(journey);
+  const allDone = doneCount >= capaian.total;
+  const summary = buildSummaryText(journey);
 
-        const prog = PROGRAM[journey.cabang];
-     
-        const komitmenOpts = getKomitmenForJourney(journey);
-                const langkahInfo = getLangkahInfo(journey);
-        const capaian = getCapaianPekan(journey);
-                const tugasMentorAktif = (journey.tugasMentor
-          && Number(journey.tugasMentor.untukLangkah) === langkahInfo.nomor
-          && Number(journey.tugasMentor.untukPekan) === (Number(journey.pekan) || 1))
-          ? journey.tugasMentor
-          : null;
-        const tugasPekan = tugasMentorAktif?.teks || journey.komitmen || 'Pilih satu komitmen di atas, itulah tugas yang diulang setiap hari pekan ini.';
-        const unlockedDay = getUnlockedDay(journey);
-        if (state.activeDay > unlockedDay) {
-          state.activeDay = unlockedDay;
-        }
-        const doneCount = countCompleted(journey);
-       const allDone = doneCount >= capaian.total;
-        const summary = buildSummaryText(journey);
-
+  const dayChecked = journey.checklist?.[String(state.activeDay)] || [];
         const dayChecked = journey.checklist?.[String(state.activeDay)] || [];
 
         let html = '<div class="section-stack">';
@@ -2559,7 +2701,13 @@ const komitmenOpts = getKomitmenForJourney(journey);
         html += `</div>`;
 
         // Day Selector
-        html += `<div>`;
+        html += `</div>`;
+if (isPastDay) {
+  html += `<p class="text-xs muted inline-c3bfa196f6">Hari ${state.activeDay} sudah lewat dan hanya bisa dilihat.</p>`;
+}
+if (unlockedDay < 7) {
+  html += `<p class="text-xs muted inline-c3bfa196f6">Hari ${unlockedDay + 1} terbuka otomatis pada <strong>${escapeHtml(getUnlockDateForDay(journey, unlockedDay + 1))}</strong>.</p>`;
+}
         html += `<div class="day-pills" role="group" aria-label="Pilih hari">`;
         for (let d = 1; d <= 7; d++) {
           const isLocked = d > unlockedDay;
@@ -2754,9 +2902,10 @@ if (unlockedDay >= 7) {
             }
           });
         });
-        container.querySelectorAll('[data-check]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const key = btn.getAttribute('data-check');
+       container.querySelectorAll('[data-check]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (isPastDay) return;
+    const key = btn.getAttribute('data-check');
             const dStr = String(state.activeDay);
             updateActiveJourney((j) => {
               const prev = j.checklist?.[dStr] || [];
@@ -3018,6 +3167,8 @@ function showLogin() {
 } finally {
   btnLogin.disabled = false;
   btnLogin.textContent = 'Masuk';
+}
+  });
 }
 
 async function logoutAkun() {
