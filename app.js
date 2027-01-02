@@ -2645,7 +2645,7 @@ if (footerCount) footerCount.textContent = `${d2}/${t2}`;
   const summary = buildSummaryText(journey);
 
   const dayChecked = journey.checklist?.[String(state.activeDay)] || [];
-        const dayChecked = journey.checklist?.[String(state.activeDay)] || [];
+       
 
         let html = '<div class="section-stack">';
 
