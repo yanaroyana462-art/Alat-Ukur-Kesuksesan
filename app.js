@@ -1104,7 +1104,10 @@ async function loadFromSheet() {
   }
   return total;
 }
-
+function isDayDone(journey, dayNum) {
+  const done = journey?.checklist?.[String(dayNum)] || [];
+  return getItemPekan(journey).every((item) => done.includes(item.key));
+}
 function getStepsForJourney(journey) {
   const prog = PROGRAM[journey?.cabang];
   if (!prog) return [];
