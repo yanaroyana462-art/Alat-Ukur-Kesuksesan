@@ -1,5 +1,9 @@
-const mentorDariLink = new URLSearchParams(location.search).get('mentor');
-if (mentorDariLink) localStorage.setItem('auk_mentor', mentorDariLink.trim().toLowerCase());
+try {
+  const mentorDariLink = new URLSearchParams(location.search).get('mentor');
+  if (mentorDariLink) localStorage.setItem('auk_mentor', mentorDariLink.trim().toLowerCase());
+} catch {
+  // abaikan bila localStorage diblokir browser
+}
 (() => {
       const STORAGE_KEY = 'auk_perjalanan_v1';
       const ASESMEN_KEY = 'auk_asesmen_v1';
@@ -11,13 +15,24 @@ function getSession() {
   try { return JSON.parse(localStorage.getItem(SESSION_KEY)); } catch { return null; }
 }
 
+function parseTimeMs(iso) {
+  const t = Date.parse(iso);
+  return Number.isFinite(t) ? t : 0;
+}
+
 async function apiSheet(payload) {
   const res = await fetch(SHEET_API_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify(payload)
   });
-  return res.json();
+  if (!res.ok) throw new Error('Server mengembalikan status ' + res.status);
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error('Respons server tidak valid.');
+  }
 }
 
 let syncTimer = null;
@@ -32,40 +47,110 @@ function syncToSheet() {
         asesmen: sanitizeForBackup(state.asesmen),
         riwayat: sanitizeForBackup(state.riwayat)
       });
-      if (r.needLogin) { localStorage.removeItem(SESSION_KEY); showLogin(); }
-    } catch (e) { console.warn('Sync gagal', e); }
+      if (r.needLogin) {
+        localStorage.removeItem(SESSION_KEY);
+        showLogin();
+        return;
+      }
+      if (!r.ok) {
+        setAlert('error', r.error || 'Perubahan gagal disinkronkan ke server.');
+        return;
+      }
+      if (state.alert?.type === 'error') clearAlert();
+    } catch (e) {
+      console.warn('Sync gagal', e);
+    }
   }, 1500);
 }
 
-function gabungDataDariSheet(data) {
+function gabungDataDariSheet(data, opsi = {}) {
   const asesmenSheet = sanitizeStoredAsesmen(data.asesmen);
   const riwayatSheet = sanitizeStoredRiwayat(data.riwayat);
+  let perluSyncBalik = false;
 
-  const tLokal = state.asesmen.updatedAt ? new Date(state.asesmen.updatedAt).getTime() : 0;
-  const tSheet = asesmenSheet?.updatedAt ? new Date(asesmenSheet.updatedAt).getTime() : 0;
-  if (asesmenSheet && tSheet > tLokal) state.asesmen = asesmenSheet;
+  if (opsi.preferSheet) {
+    state.asesmen = asesmenSheet || {
+      profil: { nama: '', alamat: '', hp: '' },
+      skor: {},
+      terbawaFakta: [],
+      updatedAt: null
+    };
+    state.riwayat = [...riwayatSheet]
+      .sort((a, b) => String(b.data.tanggalMulai).localeCompare(String(a.data.tanggalMulai)));
+  } else {
+    const tLokal = parseTimeMs(state.asesmen.updatedAt);
+    const tSheet = parseTimeMs(asesmenSheet?.updatedAt);
+    if (asesmenSheet && tSheet > tLokal) {
+      state.asesmen = asesmenSheet;
+    } else if (tLokal > tSheet && (Object.keys(state.asesmen.skor || {}).length > 0 || state.asesmen.updatedAt)) {
+      perluSyncBalik = true;
+    }
 
-  // Riwayat digabung berdasarkan id, tidak saling menimpa
-  const peta = new Map();
- [...riwayatSheet, ...state.riwayat].forEach(r => {
-  const lama = peta.get(r.id);
-  if (!lama || String(r.data.updatedAt || '') >= String(lama.data.updatedAt || '')) peta.set(r.id, r);
-});
-  state.riwayat = [...peta.values()]
-    .sort((a,b) => String(b.data.tanggalMulai).localeCompare(String(a.data.tanggalMulai)));
-  state.activeId = state.riwayat[0]?.id || null;
+    const sheetById = new Map(riwayatSheet.map((r) => [r.id, r]));
+    const peta = new Map();
+    [...riwayatSheet, ...state.riwayat].forEach((r) => {
+      const lama = peta.get(r.id);
+      if (!lama || parseTimeMs(r.data.updatedAt) >= parseTimeMs(lama.data.updatedAt)) {
+        peta.set(r.id, { id: r.id, data: { ...r.data } });
+      }
+    });
 
-  localStorage.setItem(ASESMEN_KEY, JSON.stringify(state.asesmen));
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state.riwayat));
+    // Pastikan keputusan dan tugas mentor dari Sheet tidak tertimpa data lokal
+    sheetById.forEach((sRec, id) => {
+      const hasil = peta.get(id);
+      if (!hasil) return;
+      const tMentorS = sRec.data.tugasMentor;
+      const tMentorL = hasil.data.tugasMentor;
+      if (tMentorS && (!tMentorL || parseTimeMs(tMentorS.tanggal) >= parseTimeMs(tMentorL.tanggal))) {
+        hasil.data.tugasMentor = tMentorS;
+      }
+      const pS = sRec.data.pengajuanNaik;
+      const pL = hasil.data.pengajuanNaik;
+      if (pS && (pS.status === 'disetujui' || pS.status === 'ulang')
+          && pL && Number(pL.langkah) === Number(pS.langkah)
+          && Number(pL.pekan) === Number(pS.pekan)) {
+        hasil.data.pengajuanNaik = pS;
+      }
+    });
+
+    const hasilRiwayat = [...peta.values()]
+      .sort((a, b) => String(b.data.tanggalMulai).localeCompare(String(a.data.tanggalMulai)));
+
+    if (hasilRiwayat.length !== riwayatSheet.length) {
+      perluSyncBalik = true;
+    } else {
+      for (const rec of hasilRiwayat) {
+        const sRec = sheetById.get(rec.id);
+        if (!sRec || parseTimeMs(rec.data.updatedAt) > parseTimeMs(sRec.data.updatedAt)) {
+          perluSyncBalik = true;
+          break;
+        }
+      }
+    }
+    state.riwayat = hasilRiwayat;
+  }
+
+  // Pertahankan perjalanan aktif jika masih ada
+  if (!state.activeId || !state.riwayat.some((r) => r.id === state.activeId)) {
+    state.activeId = state.riwayat[0]?.id || null;
+  }
+
+  try {
+    localStorage.setItem(ASESMEN_KEY, JSON.stringify(state.asesmen));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.riwayat));
+  } catch {
+    setAlert('warn', 'Penyimpanan browser penuh atau diblokir. Data tetap tersimpan di akun online.');
+  }
+
   render();
-  syncToSheet(); // kirim hasil gabungan balik ke Sheet
+  if (perluSyncBalik) syncToSheet();
 }
 
 async function loadFromSheet() {
   const sesi = getSession();
   if (!sesi) { showLogin(); return; }
   try {
-    const r = await apiSheet({ action:'load', hp:sesi.hp, token:sesi.token });
+    const r = await apiSheet({ action: 'load', hp: sesi.hp, token: sesi.token });
     if (r.needLogin) { localStorage.removeItem(SESSION_KEY); showLogin(); return; }
     if (r.ok) gabungDataDariSheet(r);
   } catch (e) { console.warn('Load gagal', e); }
@@ -1007,31 +1092,36 @@ async function loadFromSheet() {
         return getActiveRecord()?.data || null;
       }
 
-      function countCompleted(journey) {
-        if (!journey?.checklist) return 0;
-        return Object.values(journey.checklist).reduce((sum, arr) => sum + (Array.isArray(arr) ? arr.length : 0), 0);
-      }
+     function countCompleted(journey) {
+  if (!journey?.checklist) return 0;
+  const sah = new Set(getItemPekan(journey).map((item) => item.key));
+  let total = 0;
+  for (let d = 1; d <= 7; d++) {
+    const arr = journey.checklist[String(d)];
+    if (!Array.isArray(arr)) continue;
+    const unik = new Set(arr.filter((k) => sah.has(k)));
+    total += unik.size;
+  }
+  return total;
+}
 
-           function isDayDone(journey, dayNum) {
-        const done = journey?.checklist?.[String(dayNum)] || [];
-        return getItemPekan(journey).every((item) => done.includes(item.key));
-      }
+function getStepsForJourney(journey) {
+  const prog = PROGRAM[journey?.cabang];
+  if (!prog) return [];
+  if (journey.cabang === 'E' && journey.jawaban?.q2 === 'Tidak ada' && prog.langkahTanpaHak) {
+    return prog.langkahTanpaHak;
+  }
+  return prog.langkah;
+}
 
-      function getStepsForJourney(journey) {
-        const prog = PROGRAM[journey.cabang];
-        if (journey.cabang === 'E' && journey.jawaban?.q2 === 'Tidak ada' && prog.langkahTanpaHak) {
-          return prog.langkahTanpaHak;
-        }
-        return prog.langkah;
-      }
-
-      function getKomitmenForJourney(journey) {
-        const prog = PROGRAM[journey.cabang];
-        if (journey.cabang === 'E' && journey.jawaban?.q2 === 'Tidak ada' && prog.komitmenTanpaHak) {
-          return prog.komitmenTanpaHak;
-        }
-        return prog.komitmen;
-      }
+function getKomitmenForJourney(journey) {
+  const prog = PROGRAM[journey?.cabang];
+  if (!prog) return [];
+  if (journey.cabang === 'E' && journey.jawaban?.q2 === 'Tidak ada' && prog.komitmenTanpaHak) {
+    return prog.komitmenTanpaHak;
+  }
+  return prog.komitmen;
+}
 
       function generateId() {
         return 'p_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
@@ -1130,28 +1220,31 @@ async function loadFromSheet() {
         }
       }
 
-      const PRIVATE_BACKUP_KEYS = new Set(['dosabesar', 'dosakecil', 'privatenote']);
+    const PRIVATE_BACKUP_KEYS = new Set(['dosabesar', 'dosakecil', 'privatenote']);
+const PRESERVE_NULL_KEYS = new Set(['tugasMentor', 'pengajuanNaik']);
 
-      function sanitizeForBackup(value, depth = 0) {
-        if (depth > 8) return null;
-        if (typeof value === 'string') return value.slice(0, 10000);
-        if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-        if (typeof value === 'boolean') return value;
-        if (value === null) return null;
-        if (Array.isArray(value)) {
-          return value.slice(0, 1000).map((item) => sanitizeForBackup(item, depth + 1)).filter((item) => item !== undefined);
-        }
-        if (typeof value === 'object') {
-          const clean = {};
-          Object.entries(value).slice(0, 500).forEach(([key, item]) => {
-            if (PRIVATE_BACKUP_KEYS.has(key.toLowerCase().replace(/[_\s-]/g, ''))) return;
-            const sanitized = sanitizeForBackup(item, depth + 1);
-            if (sanitized !== undefined && sanitized !== null) clean[key.slice(0, 100)] = sanitized;
-          });
-          return clean;
-        }
-        return undefined;
+function sanitizeForBackup(value, depth = 0) {
+  if (depth > 8) return null;
+  if (typeof value === 'string') return value.slice(0, 10000);
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value === 'boolean') return value;
+  if (value === null) return null;
+  if (Array.isArray(value)) {
+    return value.slice(0, 1000).map((item) => sanitizeForBackup(item, depth + 1)).filter((item) => item !== undefined);
+  }
+  if (typeof value === 'object') {
+    const clean = {};
+    Object.entries(value).slice(0, 500).forEach(([key, item]) => {
+      if (PRIVATE_BACKUP_KEYS.has(key.toLowerCase().replace(/[_\s-]/g, ''))) return;
+      const sanitized = sanitizeForBackup(item, depth + 1);
+      if (sanitized !== undefined && (sanitized !== null || PRESERVE_NULL_KEYS.has(key))) {
+        clean[key.slice(0, 100)] = sanitized;
       }
+    });
+    return clean;
+  }
+  return undefined;
+}
 
       function sanitizeStoredAsesmen(value) {
         if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
@@ -1426,233 +1519,107 @@ async function loadFromSheet() {
       }
 
       // Summary Texts
-      function buildSummaryText(journey) {
-        if (!journey) return '';
-        const lines = [];
-        lines.push('*ALAT UKUR KESUKSESAN — Memantaskan Diri*');
-        lines.push(`Mulai: ${formatDate(journey.tanggalMulai)}`);
-        lines.push(`Kesulitan paling terasa: ${getBranchLabel(journey.cabang)}`);
-        lines.push('');
-        PERTANYAAN[journey.cabang].forEach((q, idx) => {
-          const ans = journey.jawaban?.[`q${idx}`];
-          lines.push(`- ${q.q}`);
-          lines.push(`  Jawaban: ${Array.isArray(ans) ? ans.join(', ') : (ans || '-')}`);
-        });
-        lines.push('');
-        lines.push(`Komitmen: ${journey.komitmen || '-'}`);
-        lines.push(`Progres Langkah ${getLangkahInfo(journey).nomor} (${getLangkahInfo(journey).nama}): ${countCompleted(journey)}/${getTotalPekan(journey)} selesai`);
-        if (journey.tindakLanjut) {
-          lines.push(`Setelah sepekan— resah ekonomi: ${journey.tindakLanjut.resah}`);
-          lines.push(`Checklist paling berat: ${journey.tindakLanjut.berat}`);
-        }
-        lines.push('');
-        lines.push('— Dibuat dengan Alat Ukur Kesuksesan oleh KaffahMedia');
-        return lines.join('\n');
-      }
+    function buildSummaryText(journey) {
+  if (!journey) return '';
+  const lines = [];
+  lines.push('*ALAT UKUR KESUKSESAN — Memantaskan Diri*');
+  lines.push(`Mulai: ${formatDate(journey.tanggalMulai)}`);
+  lines.push(`Kesulitan paling terasa: ${getBranchLabel(journey.cabang)}`);
+  lines.push('');
+  (PERTANYAAN[journey.cabang] || []).forEach((q, idx) => {
+    const ans = journey.jawaban?.[`q${idx}`];
+    lines.push(`- ${q.q}`);
+    lines.push(`  Jawaban: ${Array.isArray(ans) ? ans.join(', ') : (ans || '-')}`);
+  });
+  lines.push('');
+  lines.push(`Komitmen: ${journey.komitmen || '-'}`);
+  lines.push(`Progres Langkah ${getLangkahInfo(journey).nomor} (${getLangkahInfo(journey).nama}): ${countCompleted(journey)}/${getTotalPekan(journey)} selesai`);
+  if (journey.tindakLanjut) {
+    lines.push(`Setelah sepekan — resah: ${journey.tindakLanjut.resah}`);
+    lines.push(`Checklist paling berat: ${journey.tindakLanjut.berat}`);
+  }
+  lines.push('');
+  lines.push('— Dibuat dengan Alat Ukur Kesuksesan oleh KaffahMedia');
+  return lines.join('\n');
+}
 
-      function buildAsesmenSummaryText() {
-        const lines = [];
-        lines.push('*HASIL ALAT UKUR KESUKSESAN — LENGKAP*');
-        if (state.asesmen.profil.nama) lines.push(`Nama: ${state.asesmen.profil.nama}`);
-        if (state.asesmen.profil.alamat) lines.push(`Alamat: ${state.asesmen.profil.alamat}`);
-        if (state.asesmen.profil.hp) lines.push(`HP: ${state.asesmen.profil.hp}`);
-        if (state.asesmen.updatedAt) lines.push(`Diperbarui: ${formatDate(state.asesmen.updatedAt)}`);
-        lines.push('');
-        UKUR_MODUL.forEach((mod) => {
-          const st = getModulStats(mod);
-          const avgStr = st.count > 0 ? st.avg.toFixed(1) : '-';
-          const ket = mod.direction === 'higher_better' ? '10 terbaik' : '1 terbaik';
-          lines.push(`*${mod.title}* (${st.count}/${st.total} diisi · rata-rata: ${avgStr}/10 · ${ket})`);
-          const top = [...st.items]
-            .filter((it) => typeof state.asesmen.skor[it.key] === 'number')
-            .sort((a, b) => mod.direction === 'higher_better'
-              ? state.asesmen.skor[a.key] - state.asesmen.skor[b.key]
-              : state.asesmen.skor[b.key] - state.asesmen.skor[a.key])
-            .slice(0, 3);
-          if (top.length > 0) {
-            lines.push('  Prioritas perbaikan: ' + top.map((it) => `${it.label} (${state.asesmen.skor[it.key]})`).join(', '));
-          }
-          lines.push('');
-        });
-        const faktaDipilih = state.asesmen.terbawaFakta.map((i) => TERBAWA_FAKTA_ITEMS[i]).filter(Boolean);
-        lines.push(`*Terbawa Fakta*: ${faktaDipilih.length > 0 ? faktaDipilih.join(', ') : 'Tidak ada yang dipilih'}`);
-        lines.push('');
-        lines.push('(Catatan muhasabah dosa tidak ikut disalin demi privasi Anda.)');
-        lines.push('— Dibuat dengan Alat Ukur Kesuksesan oleh KaffahMedia');
-        return lines.join('\n');
-      }
+function copyToClipboard(text, flagKey, buttonEl) {
+  const finish = (ok) => {
+    state[flagKey] = ok;
+    if (buttonEl) {
+      const labelAsli = buttonEl.dataset.labelAsli || buttonEl.innerHTML;
+      buttonEl.dataset.labelAsli = labelAsli;
+      buttonEl.innerHTML = ok ? `${ICONS.check} Tersalin!` : 'Gagal menyalin';
+      setTimeout(() => {
+        state[flagKey] = false;
+        if (buttonEl.isConnected) buttonEl.innerHTML = labelAsli;
+      }, 2500);
+      return;
+    }
+    render();
+    setTimeout(() => {
+      state[flagKey] = false;
+      render();
+    }, 2500);
+  };
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    navigator.clipboard.writeText(text).then(() => finish(true)).catch(() => fallbackCopy(text, finish));
+  } else {
+    fallbackCopy(text, finish);
+  }
+}
 
-      function copyToClipboard(text, flagKey) {
-        const finish = (ok) => {
-          state[flagKey] = ok;
-          render();
-          setTimeout(() => {
-            state[flagKey] = false;
-            render();
-          }, 2500);
-        };
-        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-          navigator.clipboard.writeText(text).then(() => finish(true)).catch(() => fallbackCopy(text, finish));
-        } else {
-          fallbackCopy(text, finish);
-        }
-      }
+function finishQuestions() {
+  const nowIso = new Date().toISOString();
+  const newJourney = {
+    cabang: state.draftCabang,
+    jawaban: { ...state.draftJawaban },
+    komitmen: '',
+    checklist: {},
+    tanggalMulai: nowIso,
+    updatedAt: nowIso,
+    langkah: 1,
+    pekan: 1,
+    mulaiPekan: nowIso,
+    riwayatPekan: [],
+    tugasMentor: null,
+    pengajuanNaik: null
+  };
+  const newId = generateId();
+  const nextList = [{ id: newId, data: newJourney }, ...state.riwayat];
+  const ok = persistRiwayat(nextList);
+  state.activeId = newId;
+  if (!ok) {
+    state.riwayat = nextList;
+  } else {
+    clearAlert();
+  }
+  state.activeDay = 1;
+  state.refleksiResah = '';
+  state.refleksiBerat = '';
+  goTo('cermin');
+}
 
-      function fallbackCopy(text, cb) {
-        const ta = document.createElement('textarea');
-        ta.value = text;        ta.classList.add('clipboard-proxy');
-        document.body.appendChild(ta);
-        ta.focus();
-        ta.select();
-        let ok = false;
-        try {
-          ok = document.execCommand('copy');
-        } catch {
-          ok = false;
-        }
-        document.body.removeChild(ta);
-        cb(ok);
-      }
-
-      // Actions
-      function goTo(viewName) {
-        state.view = viewName;
-        render();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
-
-      function startNewJourney(resahId) {
-        state.draftResah = (typeof resahId === 'string' && resahId) ? resahId : 'ekonomi';
-        state.draftCabang = '';
-        state.draftJawaban = {};
-        state.qIndex = 0;
-        state.privateNote = '';
-        clearAlert();
-        goTo('cabang');
-      }
-
-      function pickBranch(cabangId) {
-        state.draftCabang = cabangId;
-        state.draftJawaban = {};
-        state.qIndex = 0;
-        state.privateNote = '';
-        goTo('tanya');
-      }
-
-      function finishQuestions() {
-                const newJourney = {
-          cabang: state.draftCabang,
-          jawaban: { ...state.draftJawaban },
-          komitmen: '',
-          checklist: {},
-          tanggalMulai: new Date().toISOString(),
-          langkah: 1,
-          pekan: 1,
-          mulaiPekan: new Date().toISOString(),
-          riwayatPekan: [],
-          tugasMentor: null
-        };
-        const newId = generateId();
-        const nextList = [{ id: newId, data: newJourney }, ...state.riwayat];
-        const ok = persistRiwayat(nextList);
-        state.activeId = newId;
-        if (!ok) {
-          state.riwayat = nextList;
-        } else {
-          clearAlert();
-        }
-        state.activeDay = 1;
-        state.refleksiResah = '';
-        state.refleksiBerat = '';
-        goTo('cermin');
-      }
-
-      function updateActiveJourney(updater, successMessage) {
-        const record = getActiveRecord();
-        if (!record) return false;
-        const updatedData = { ...updater(record.data), updatedAt: new Date().toISOString() };
-        const nextList = state.riwayat.map((item) => item.id === record.id ? { ...item, data: updatedData } : item);
-        const ok = persistRiwayat(nextList);
-        if (ok) {
-          if (successMessage) {
-            setAlert('info', successMessage);
-          } else if (state.alert?.type === 'error') {
-            clearAlert();
-          }
-        }
-        render();
-        return ok;
-      }
-
-      function openJourney(id) {
-        const found = state.riwayat.find((r) => r.id === id);
-        if (!found) return;
-        state.activeId = found.id;
-        clearAlert();
-        if (found.data.gerbang?.status === 'ragu') {
-          goTo('jeda');
-        } else if (found.data.gerbang?.status === 'yakin') {
-          const unlocked = getUnlockedDay(found.data);
-          let targetDay = 1;
-          while (targetDay < unlocked && isDayDone(found.data, targetDay)) {
-            targetDay += 1;
-          }
-          state.activeDay = targetDay;
-          goTo('program');
-        } else {
-          goTo('cermin');
-        }
-      }
-
-      function confirmDelete(id) {
-        state.modal = { type: 'delete', id };
-        renderModal();
-      }
-
-      function confirmResetAsesmen() {
-        state.modal = { type: 'reset_asesmen' };
-        renderModal();
-      }
-
-      function closeModal() {
-        state.modal = null;
-        renderModal();
-      }
-
-      function executeDelete(id) {
-        const nextList = state.riwayat.filter((r) => r.id !== id);
-        const ok = persistRiwayat(nextList);
-        state.modal = null;
-        if (ok) {
-          clearAlert();
-          if (state.activeId === id) {
-            state.activeId = nextList.length > 0 ? nextList[0].id : null;
-            state.view = 'resah';
-          }
-        }
-        renderModal();
-        render();
-      }
-
-      function executeResetAsesmen() {
-        state.asesmen = {
-          profil: { nama: '', alamat: '', hp: '' },
-          skor: {},
-          terbawaFakta: [],
-          updatedAt: null
-        };
-        state.dosaBesar = ['', '', ''];
-        state.dosaKecil = ['', '', ''];
-        try {
-          localStorage.removeItem(ASESMEN_KEY);
-          clearAlert();
-        } catch {
-          setAlert('error', 'Gagal menghapus data alat ukur dari browser.');
-        }
-        state.modal = null;
-        renderModal();
-        render();
-      }
+function executeResetAsesmen() {
+  state.asesmen = {
+    profil: { nama: '', alamat: '', hp: '' },
+    skor: {},
+    terbawaFakta: [],
+    updatedAt: new Date().toISOString()
+  };
+  state.dosaBesar = ['', '', ''];
+  state.dosaKecil = ['', '', ''];
+  try {
+    localStorage.setItem(ASESMEN_KEY, JSON.stringify(state.asesmen));
+    syncToSheet();
+    clearAlert();
+  } catch {
+    setAlert('error', 'Gagal menghapus data alat ukur dari browser.');
+  }
+  state.modal = null;
+  renderModal();
+  render();
+}
 
       // Renderers
       function renderHeader() {
@@ -2047,7 +2014,7 @@ async function loadFromSheet() {
               : `<button type="button" class="btn btn-primary" id="btn-ukur-finish">Lihat Ringkasan Skor ${ICONS.arrowRight}</button>`}
           </div>
           <div class="btn-row no-print inline-0869e5ef73">
-            <span class="text-xs muted">Total progres alat ukur: <strong>${done}/${total}</strong> indikator terisi</span>
+           <span class="text-xs muted">Total progres alat ukur: <strong id="ukur-total-progress">${done}/${total}</strong> indikator terisi</span>
             <div class="btn-row">
               <button type="button" class="btn btn-outline btn-sm" id="btn-ukur-hasil">${ICONS.listChecks} Ringkasan Skor</button>
               <button type="button" class="btn btn-danger-outline btn-sm" id="btn-ukur-reset">${ICONS.trash} Ulangi</button>
@@ -2108,8 +2075,8 @@ async function loadFromSheet() {
               if (tabBtn) tabBtn.textContent = `(${st.count}/${st.total})`;
             }
             const { total: t2, done: d2 } = getTotalAsesmenProgress();
-            const footerCount = container.querySelector('strong');
-            if (footerCount) footerCount.textContent = `${d2}/${t2}`;
+           const footerCount = document.getElementById('ukur-total-progress');
+if (footerCount) footerCount.textContent = `${d2}/${t2}`;
           });
         });
 
@@ -2264,7 +2231,7 @@ async function loadFromSheet() {
         container.innerHTML = html;
         bindBackupControls(container);
 
-        document.getElementById('btn-copy-ukur').addEventListener('click', () => copyToClipboard(summary, 'copiedUkur'));
+      document.getElementById('btn-copy-ukur').addEventListener('click', (e) => copyToClipboard(summary, 'copiedUkur', e.currentTarget));
         document.getElementById('btn-print-ukur').addEventListener('click', () => window.print());
         document.getElementById('btn-back-ukur').addEventListener('click', () => goTo('ukur'));
         document.getElementById('btn-hasil-to-program').addEventListener('click', () => {
@@ -2510,14 +2477,15 @@ async function loadFromSheet() {
         document.getElementById('btn-jeda-gerbang').addEventListener('click', () => goTo('gerbang'));
       }
 
-      function renderProgram(container) {
-        const journey = getActiveJourney();
-        if (!journey) {
-          goTo('resah');
-          return;
-        }
+     const prog = PROGRAM[journey.cabang];
+if (!prog) {
+  goTo('resah');
+  return;
+}
+const komitmenOpts = getKomitmenForJourney(journey);
+
         const prog = PROGRAM[journey.cabang];
-        const steps = getStepsForJourney(journey);
+     
         const komitmenOpts = getKomitmenForJourney(journey);
                 const langkahInfo = getLangkahInfo(journey);
         const capaian = getCapaianPekan(journey);
@@ -2549,7 +2517,7 @@ async function loadFromSheet() {
 
         html += `
           <p class="muted wrap-anywhere inline-5f91e54969">
-            ${escapeHtml(getBranchLabel(journey.cabang))} · mulai ${escapeHtml(formatDate(journey.tanggalMulai))} · ${doneCount} dari 42langkah selesai.
+            ${escapeHtml(getBranchLabel(journey.cabang))} · mulai ${escapeHtml(formatDate(journey.tanggalMulai))} · ${doneCount} dari ${capaian.total} langkah selesai.
             Hari berikutnya terbuka otomatis sesuai tanggal agar ritme 7 hari berjalan bertahap.
           </p>
         `;
@@ -2558,7 +2526,7 @@ async function loadFromSheet() {
             <div class="inline-13783f24c9">Langkah ${langkahInfo.nomor} dari 4 · Pekan ke-${journey.pekan || 1}</div>
             <div class="wrap-anywhere inline-926d085946">${escapeHtml(langkahInfo.nama)}</div>
             <div class="text-sm muted inline-ba3d84055f">${escapeHtml(langkahInfo.keterangan)}</div>
-            <div class="text-sm inline-ba3d84055f">Capaian pekan ini: <strong>${capaian.persen}%</strong> (${capaian.selesai} dari 28) · target naik langkah 70%</div>
+            <div class="text-sm inline-ba3d84055f">Capaian pekan ini: <strong>${capaian.persen}%</strong> (${capaian.selesai} dari ${capaian.total}) · target naik langkah 70%</div>
                         ${tugasMentorAktif?.catatan ? `<div class="text-sm inline-ba3d84055f"><em>Pesan mentor: ${escapeHtml(tugasMentorAktif.catatan)}</em></div>` : ''}
           </div>
         `;
@@ -2572,7 +2540,9 @@ async function loadFromSheet() {
                 <span class="inline-f38a951c89">${ICONS.heart}</span>
                 <span class="wrap-anywhere">${escapeHtml(journey.komitmen)}</span>
               </div>
-              <button type="button" class="btn btn-outline btn-sm" id="btn-change-komitmen">Ganti</button>
+            ${capaian.selesai === 0
+  ? `<button type="button" class="btn btn-outline btn-sm" id="btn-change-komitmen">Ganti</button>`
+  : `<span class="text-xs muted">Terkunci selama pekan berjalan</span>`}
             </div>
           `;
         } else {
@@ -2593,6 +2563,9 @@ async function loadFromSheet() {
         html += `<div class="day-pills" role="group" aria-label="Pilih hari">`;
         for (let d = 1; d <= 7; d++) {
           const isLocked = d > unlockedDay;
+          if (state.activeDay < unlockedDay) {
+  html += `<p class="text-xs muted inline-c3bfa196f6">Hari ${state.activeDay} sudah lewat dan hanya bisa dilihat.</p>`;
+}
           const isComplete = isDayDone(journey, d);
           const isActive = d === state.activeDay;
           const classes = ['day-pill'];
@@ -2617,7 +2590,7 @@ async function loadFromSheet() {
           const checked = dayChecked.includes(key);
           html += `
             <div class="checklist-card ${checked ? 'done' : ''}">
-              <button type="button" class="checklist-trigger" data-check="${key}" aria-pressed="${checked}">
+             <button type="button" class="checklist-trigger" data-check="${key}" aria-pressed="${checked}" ${isPastDay ? 'disabled' : ''}>
                 <span class="check-square">${checked ? ICONS.check : ''}</span>
                 <span class="inline-ec92352525">
                   <span class="inline-bc47d9a3c3">
@@ -2649,7 +2622,7 @@ async function loadFromSheet() {
           html += `
             <div class="card-primary">
               <h2 class="font-display inline-cd610d6df7">Sepekan sudah dilewati. Jujur ya…</h2>
-              <p class="inline-f7294a838b">Bagaimana resah ekonomi Anda sekarang dibanding seminggu lalu?</p>
+              <p class="inline-f7294a838b">Bagaimana resah Anda sekarang dibanding seminggu lalu?</p>
               <div class="grid-3">
                 ${['Lebih ringan', 'Sama saja', 'Lebih berat'].map((opt) => `
                   <button type="button" class="chip-choice ${state.refleksiResah === opt ? 'selected' : ''}" data-ref-resah="${opt}">${opt}</button>
@@ -2683,46 +2656,53 @@ async function loadFromSheet() {
             </div>
           `;
         }
-                const pengajuan = journey.pengajuanNaik;
-        const pengajuanAktif = !!(pengajuan
-          && Number(pengajuan.langkah) === langkahInfo.nomor
-          && Number(pengajuan.pekan) === (Number(journey.pekan) || 1));
-        const disetujuiMentor = pengajuanAktif && pengajuan.status === 'disetujui';
-        const ditolakMentor = pengajuanAktif && pengajuan.status === 'ulang';
-        const menungguTerlaluLama = pengajuanAktif
-          && pengajuan.status === 'menunggu'
-          && (Date.now() - new Date(pengajuan.tanggal).getTime()) > 3 * 24 * 60 * 60 * 1000;
-        const perluAjukan = capaian.layakNaik && langkahInfo.nomor < 4
-          && !disetujuiMentor && !ditolakMentor && !menungguTerlaluLama;
+       const pengajuan = journey.pengajuanNaik;
+const pengajuanAktif = !!(pengajuan
+  && Number(pengajuan.langkah) === langkahInfo.nomor
+  && Number(pengajuan.pekan) === (Number(journey.pekan) || 1));
+const disetujuiMentor = pengajuanAktif && pengajuan.status === 'disetujui';
+const ditolakMentor = pengajuanAktif && pengajuan.status === 'ulang';
+const menungguTerlaluLama = pengajuanAktif
+  && pengajuan.status === 'menunggu'
+  && (Date.now() - parseTimeMs(pengajuan.tanggal)) > 3 * 24 * 60 * 60 * 1000;
+const sedangMenunggu = pengajuanAktif
+  && pengajuan.status === 'menunggu'
+  && !menungguTerlaluLama;
+const perluAjukan = capaian.layakNaik && langkahInfo.nomor < 4
+  && !disetujuiMentor && !ditolakMentor && !sedangMenunggu && !menungguTerlaluLama;
 
-        if (unlockedDay >= 7) {
-          html += `
-            <div class="card-primary">
-              <h2 class="font-display inline-cd610d6df7">Pekan ini sudah selesai</h2>
-              <p class="inline-f7294a838b">
-                Capaian Anda ${capaian.persen}% (${capaian.selesai} dari 28).
-                ${ditolakMentor
-                  ? 'Mentor Anda meminta langkah ini diulangi sepekan lagi. Bukan karena Anda gagal, tapi supaya fondasinya benar-benar kuat sebelum naik.'
-                  : disetujuiMentor
-                    ? 'Mentor Anda sudah menyetujui. Silakan naik ke langkah berikutnya.'
-                    : menungguTerlaluLama
-                      ? 'Pengajuan Anda belum sempat ditinjau mentor. Anda boleh lanjut dulu, mentor akan menyusul.'
-                      : perluAjukan
-                        ? 'Cukup untuk naik ke langkah berikutnya. Ajukan dulu ke mentor Anda, beliau yang akan menyetujui dan memberi tugas berikutnya.'
-                        : capaian.layakNaik
-                          ? 'Anda sudah menyelesaikan Langkah 4. Ini bukan akhir, ini awal menjaga sendiri.'
-                          : 'Belum waktunya naik, dan itu tidak apa-apa. Kita ulangi langkah ini sepekan lagi.'}
-              </p>
-              <button type="button" class="btn btn-primary" id="btn-evaluasi-pekan">
-                ${perluAjukan
-                  ? 'Ajukan naik langkah ke mentor'
-                  : (capaian.layakNaik && !ditolakMentor && langkahInfo.nomor < 4
-                      ? 'Naik ke Langkah ' + (langkahInfo.nomor + 1)
-                      : 'Mulai pekan berikutnya')}
-              </button>
-            </div>
-          `;
-        }
+if (unlockedDay >= 7) {
+  html += `
+    <div class="card-primary">
+      <h2 class="font-display inline-cd610d6df7">Pekan ini sudah selesai</h2>
+      <p class="inline-f7294a838b">
+        Capaian Anda ${capaian.persen}% (${capaian.selesai} dari ${capaian.total}).
+        ${ditolakMentor
+          ? 'Mentor Anda meminta langkah ini diulangi sepekan lagi. Bukan karena Anda gagal, tapi supaya fondasinya benar-benar kuat sebelum naik.'
+          : disetujuiMentor
+            ? 'Mentor Anda sudah menyetujui. Silakan naik ke langkah berikutnya.'
+            : sedangMenunggu
+              ? `Pengajuan naik langkah sudah dikirim ke mentor pada ${escapeHtml(formatDate(pengajuan.tanggal))}. Menunggu tinjauan mentor (maksimal 3 hari).`
+              : menungguTerlaluLama
+                ? 'Pengajuan Anda belum sempat ditinjau mentor. Anda boleh lanjut dulu, mentor akan menyusul.'
+                : perluAjukan
+                  ? 'Cukup untuk naik ke langkah berikutnya. Ajukan dulu ke mentor Anda, beliau yang akan menyetujui dan memberi tugas berikutnya.'
+                  : capaian.layakNaik
+                    ? 'Anda sudah menyelesaikan Langkah 4. Ini bukan akhir, ini awal menjaga sendiri.'
+                    : 'Belum waktunya naik, dan itu tidak apa-apa. Kita ulangi langkah ini sepekan lagi.'}
+      </p>
+      <button type="button" class="btn btn-primary" id="btn-evaluasi-pekan" ${sedangMenunggu ? 'disabled' : ''}>
+        ${sedangMenunggu
+          ? 'Menunggu persetujuan mentor...'
+          : perluAjukan
+            ? 'Ajukan naik langkah ke mentor'
+            : (capaian.layakNaik && !ditolakMentor && langkahInfo.nomor < 4
+                ? 'Naik ke Langkah ' + (langkahInfo.nomor + 1)
+                : 'Mulai pekan berikutnya')}
+      </button>
+    </div>
+  `;
+}
         // Summary Card
         html += `
           <div class="card">
@@ -2810,55 +2790,61 @@ async function loadFromSheet() {
             );
           });
         }
-                const btnEvaluasi = document.getElementById('btn-evaluasi-pekan');
-        if (btnEvaluasi) {
-          btnEvaluasi.addEventListener('click', () => {
-                      if (perluAjukan) {
-              updateActiveJourney((j) => ({
-                ...j,
-                pengajuanNaik: {
-                  langkah: langkahInfo.nomor,
-                  pekan: Number(j.pekan) || 1,
-                  persen: capaian.persen,
-                  status: 'menunggu',
-                  tanggal: new Date().toISOString()
-                }
-              }));
-              render();
-              return;
-            }
-            updateActiveJourney((j) => {
-              const cap = getCapaianPekan(j);
-              const langkahSekarang = Math.min(4, Math.max(1, Number(j.langkah) || 1));
-                         const keputusan = j.pengajuanNaik?.status;
-              const naik = cap.layakNaik && langkahSekarang < 4 && keputusan !== 'ulang';
-              return {
-                ...j,
-                langkah: naik ? langkahSekarang + 1 : langkahSekarang,
-                pekan: (Number(j.pekan) || 1) + 1,
-                mulaiPekan: new Date().toISOString(),
-                checklist: {},
-                pengajuanNaik: null,
-                riwayatPekan: [
-                  ...(Array.isArray(j.riwayatPekan) ? j.riwayatPekan : []),
-                  {
-                    langkah: langkahSekarang,
-                    pekan: Number(j.pekan) || 1,
-                    selesai: cap.selesai,
-                    persen: cap.persen,
-                    naik,
-                    tanggal: new Date().toISOString()
-                  }
-                ]
-              };
-            });
-            state.activeDay = 1;
-            render();
-          });
+      const btnEvaluasi = document.getElementById('btn-evaluasi-pekan');
+if (btnEvaluasi) {
+  btnEvaluasi.addEventListener('click', () => {
+    if (sedangMenunggu) return;
+    if (perluAjukan) {
+      updateActiveJourney((j) => ({
+        ...j,
+        pengajuanNaik: {
+          langkah: langkahInfo.nomor,
+          pekan: Number(j.pekan) || 1,
+          persen: capaian.persen,
+          status: 'menunggu',
+          tanggal: new Date().toISOString()
         }
-        document.getElementById('btn-copy-summary').addEventListener('click', () => copyToClipboard(summary, 'copied'));
-        document.getElementById('btn-read-cermin').addEventListener('click', () => goTo('cermin'));
-        document.getElementById('btn-prog-new').addEventListener('click', startNewJourney);
+      }));
+      return;
+    }
+    updateActiveJourney((j) => {
+      const cap = getCapaianPekan(j);
+      const langkahSekarang = Math.min(4, Math.max(1, Number(j.langkah) || 1));
+      const pekanSekarang = Number(j.pekan) || 1;
+      const pAktif = j.pengajuanNaik
+        && Number(j.pengajuanNaik.langkah) === langkahSekarang
+        && Number(j.pengajuanNaik.pekan) === pekanSekarang;
+      const keputusan = pAktif ? j.pengajuanNaik.status : null;
+      const naik = cap.layakNaik && langkahSekarang < 4 && keputusan !== 'ulang';
+      return {
+        ...j,
+        langkah: naik ? langkahSekarang + 1 : langkahSekarang,
+        pekan: pekanSekarang + 1,
+        mulaiPekan: new Date().toISOString(),
+        checklist: {},
+        tindakLanjut: null,
+        pengajuanNaik: null,
+        riwayatPekan: [
+          ...(Array.isArray(j.riwayatPekan) ? j.riwayatPekan : []),
+          {
+            langkah: langkahSekarang,
+            pekan: pekanSekarang,
+            selesai: cap.selesai,
+            total: cap.total,
+            persen: cap.persen,
+            naik,
+            tanggal: new Date().toISOString()
+          }
+        ]
+      };
+    });
+    state.activeDay = 1;
+    render();
+  });
+}
+document.getElementById('btn-copy-summary').addEventListener('click', (e) => copyToClipboard(summary, 'copied', e.currentTarget));
+document.getElementById('btn-read-cermin').addEventListener('click', () => goTo('cermin'));
+document.getElementById('btn-prog-new').addEventListener('click', () => startNewJourney());
         document.getElementById('btn-day-prev').addEventListener('click', () => {
           if (state.activeDay > 1) {
             state.activeDay -= 1;
@@ -2998,22 +2984,40 @@ function showLogin() {
     btnLogin.textContent = 'Memproses...';
     err.textContent = '';
     try {
-      const r = await apiSheet({
-        action: 'login', nama, hp, pin,
-        mentor: localStorage.getItem('auk_mentor') || ''
-      });
-      if (!r.ok) { err.textContent = r.error || 'Gagal masuk. Periksa nomor HP dan PIN.'; return; }
-      localStorage.setItem(SESSION_KEY, JSON.stringify({ hp: r.hp || hp, token: r.token }));
-      div.remove();
-      if (r.asesmen || r.riwayat) gabungDataDariSheet(r);
-      else loadFromSheet();
-    } catch (e) {
-      err.textContent = 'Gagal terhubung. Periksa internet lalu coba lagi.';
-    } finally {
-      btnLogin.disabled = false;
-      btnLogin.textContent = 'Masuk';
-    }
+  let mentorId = '';
+  try { mentorId = localStorage.getItem('auk_mentor') || ''; } catch { mentorId = ''; }
+  const r = await apiSheet({
+    action: 'auth', nama, hp, pin,
+    mentor_id: mentorId
   });
+  if (!r.ok) { err.textContent = r.error || 'Gagal masuk. Periksa nomor HP dan PIN.'; return; }
+  try {
+    localStorage.setItem(SESSION_KEY, JSON.stringify({ hp: r.hp || hp, token: r.token }));
+  } catch {
+    err.textContent = 'Browser memblokir penyimpanan sesi.';
+    return;
+  }
+  div.remove();
+
+  const adaDataLokal = state.riwayat.length > 0
+    || Object.keys(state.asesmen.skor || {}).length > 0;
+  let preferSheet = false;
+  if (adaDataLokal) {
+    const gabung = confirm(
+      'Di HP ini sudah ada data lokal.\n\n' +
+      'OK = Gabungkan data lokal ke akun ' + (r.hp || hp) + '\n' +
+      'Batal = Gunakan data akun saja (data lokal di HP ini diganti)'
+    );
+    preferSheet = !gabung;
+  }
+
+  if (r.asesmen || r.riwayat) gabungDataDariSheet(r, { preferSheet });
+  else loadFromSheet();
+} catch (e) {
+  err.textContent = 'Gagal terhubung. Periksa internet lalu coba lagi.';
+} finally {
+  btnLogin.disabled = false;
+  btnLogin.textContent = 'Masuk';
 }
 
 async function logoutAkun() {

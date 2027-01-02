@@ -22,6 +22,7 @@ textarea{width:100%;min-height:64px;resize:vertical}
 .naik{color:var(--kuning)}
 button{cursor:pointer;background:var(--hijau);color:var(--latar);border:0;font-weight:600}
 button.sekunder{background:var(--kartu);color:var(--teks);border:1px solid var(--garis)}
+button:disabled{opacity:.6;cursor:not-allowed}
 .baris{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
 .baris input{flex:1;min-width:180px}
 .kepala{justify-content:space-between}
@@ -47,7 +48,8 @@ summary{cursor:pointer;display:grid;grid-template-columns:1fr auto auto;gap:12px
 .batang i.buruk{background:var(--merah)}
 .terburuk{font-size:12px;color:var(--redup);margin:0 0 8px}
 .wa{display:inline-block;background:var(--hijau);color:var(--latar);text-decoration:none;border-radius:8px;padding:6px 12px;font-weight:600;font-size:13px}
-.antre{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--garis)}
+.antre{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--garis)}
+.antre-aksi{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .riwayat{border-top:1px solid var(--garis);margin-top:10px;padding-top:8px}
 .jawaban{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--redup)}
 [hidden]{display:none!important}
@@ -107,62 +109,98 @@ const BATAS_DIAM = 3;
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-const tgl = s => s ? new Date(s).toLocaleDateString('id-ID', {day:'numeric', month:'short', year:'numeric'}) : '-';
+const tgl = s => {
+  if (!s) return '-';
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? '-' : d.toLocaleDateString('id-ID', {day:'numeric', month:'short', year:'numeric'});
+};
 const TOPIK = {U:'Usaha', R:'Rumah tangga', N:'Anak', H:'Hati gelisah', I:'Ibadah', D:'Doa', T:'Utang'};
 const topik = c => !c ? '-' : c.length === 1 ? 'Ekonomi ' + c : (TOPIK[c[0]] || c) + ' ' + c;
-const MODUL = {sukses:['Karakter sukses',17,'tinggi'], gagal:['Karakter gagal',17,'rendah'], thermostat:['Thermostat mental',19,'rendah'], kemandirian:['Kemandirian',9,'tinggi'], sifat20:['Sifat 20',20,'rendah']};
+const MODUL = {
+  sukses:['Karakter sukses',17,'tinggi'],
+  gagal:['Karakter gagal',17,'rendah'],
+  thermostat:['Thermostat mental',19,'rendah'],
+  kemandirian:['Kemandirian',9,'tinggi'],
+  sifat20:['Sifat 20',20,'rendah']
+};
 const LABEL = {naik:'Menunggu persetujuan', sapa:'Perlu disapa', jalan:'Sedang berjalan', selesai:'Selesai Langkah 4', belum:'Belum mulai'};
 const NAMA_LANGKAH = ['', 'Mengenali', 'Mengganti', 'Menguatkan', 'Menjaga'];
 let data = [], kunci = '';
 const draf = {};
 
+const tahapDari = j => Math.min(4, Math.max(1, Number(j?.tahap) || 1));
+const itemPerHari = j => 4 + (tahapDari(j) - 1) * 2; // 4, 6, 8, 10
+const totalPekan = j => itemPerHari(j) * 7;          // 28, 42, 56, 70
+const targetNaik = j => Math.ceil(totalPekan(j) * 0.7);
 const program = p => (p.jalan || [])[0];
-const langkah = j => j ? j.hari.reduce((a, b) => a + Math.min(b, 4), 0) : 0;
-const diam = p => p.update ? Math.floor((Date.now() - new Date(p.update)) / 864e5) : null;
+const langkah = j => {
+  if (!j || !Array.isArray(j.hari)) return 0;
+  const maks = itemPerHari(j);
+  return j.hari.reduce((a, b) => a + Math.min(Number(b) || 0, maks), 0);
+};
+const diam = p => {
+  if (!p.update) return null;
+  const t = Date.parse(p.update);
+  return Number.isFinite(t) ? Math.floor((Date.now() - t) / 864e5) : null;
+};
 const sudahIsiUkur = p => Object.values(p.nilai || {}).some(Boolean);
 
 function relatif(s) {
   if (!s) return '-';
-  const d = Math.floor((Date.now() - new Date(s)) / 864e5);
+  const t = Date.parse(s);
+  if (!Number.isFinite(t)) return '-';
+  const d = Math.floor((Date.now() - t) / 864e5);
   if (d <= 0) return 'hari ini';
   if (d === 1) return 'kemarin';
   return d + ' hari lalu';
 }
 
-// Hari ke berapa seharusnya peserta berada, dihitung dari tanggal mulai
 function hariSeharusnya(j) {
-  if (!j || !j.mulai) return null;
-   const awal = j && (j.mulaiPekan || j.mulai);
+  const awal = j && (j.mulaiPekan || j.mulai);
   if (!awal) return null;
-  const mulai = new Date(awal); mulai.setHours(0,0,0,0);
-  return Math.min(7, Math.max(1, Math.floor((new Date().setHours(0,0,0,0) - mulai) / 864e5) + 1));
+  const mulai = new Date(awal);
+  if (Number.isNaN(mulai.getTime())) return null;
+  mulai.setHours(0, 0, 0, 0);
+  const hariIni = new Date();
+  hariIni.setHours(0, 0, 0, 0);
+  return Math.min(7, Math.max(1, Math.floor((hariIni - mulai) / 864e5) + 1));
 }
 
 function status(p) {
   const j = program(p);
   if (!j) return { kode:'belum', teks: sudahIsiUkur(p) ? 'Sudah isi alat ukur, belum mulai program' : 'Belum isi apa pun' };
-  const n = langkah(j), d = diam(p), hs = hariSeharusnya(j);
-  const hariPenuh = j.hari.filter(x => x >= 4).length;
+  const n = langkah(j);
+  const total = totalPekan(j);
+  const perHari = itemPerHari(j);
+  const d = diam(p);
+  const hs = hariSeharusnya(j);
+  const hariPenuh = (j.hari || []).filter(x => x >= perHari).length;
   const tertinggal = hs !== null && hariPenuh < hs - 1 ? ` · ketinggalan, seharusnya Hari ${hs}` : '';
-    const tahap = Math.min(4, Math.max(1, Number(j.tahap) || 1));
-  const persen = Math.round(n / 28 * 100);
-  const posisi = `Langkah ${tahap} ${NAMA_LANGKAH[tahap]} · pekan ke-${j.pekan || 1} · capaian ${persen}%`;
-  if (j.pengajuan && j.pengajuan.status === 'menunggu') return { kode:'naik', teks:'Mengajukan naik langkah · ' + posisi };
-  if (tahap >= 4 && n >= 20 && hs >= 7) return { kode:'selesai', teks:'Selesai Langkah 4 · ' + posisi };
+  const tahap = tahapDari(j);
+  const persen = total ? Math.round((n / total) * 100) : 0;
+  const posisi = `Langkah ${tahap} ${NAMA_LANGKAH[tahap]} · pekan ke-${j.pekan || 1} · capaian ${persen}% (${n}/${total})`;
+  if (j.pengajuan && j.pengajuan.status === 'menunggu'
+      && Number(j.pengajuan.langkah) === tahap
+      && Number(j.pengajuan.pekan) === (Number(j.pekan) || 1)) {
+    return { kode:'naik', teks:'Mengajukan naik langkah · ' + posisi };
+  }
+  if (tahap >= 4 && n >= targetNaik(j) && hs !== null && hs >= 7) {
+    return { kode:'selesai', teks:'Selesai Langkah 4 · ' + posisi };
+  }
   if (j.gerbang === 'ragu') return { kode:'sapa', teks:'Masih ragu' + tertinggal };
   if (d !== null && d >= BATAS_DIAM) return { kode:'sapa', teks:d + ' hari tanpa kabar' + tertinggal };
-    return { kode:'jalan', teks:posisi + tertinggal };
+  return { kode:'jalan', teks:posisi + tertinggal };
 }
 
 function wa(p) {
-  let nomor = String(p.hp).replace(/\D/g, '');
+  let nomor = String(p.hp || '').replace(/\D/g, '');
+  if (!nomor) return '';
   if (nomor.startsWith('0')) nomor = '62' + nomor.slice(1);
   else if (nomor.startsWith('8')) nomor = '62' + nomor;
   const pesan = `Assalamu'alaikum ${p.nama || ''}, apa kabar? Bagaimana programnya, ada yang bisa dibantu?`;
   return `<a class="wa" href="https://wa.me/${esc(nomor)}?text=${encodeURIComponent(pesan)}" target="_blank" rel="noopener">WhatsApp</a>`;
 }
 
-// Warna batang mengikuti arah modul: hijau baik, kuning waspada, merah perlu perhatian
 function kelasBatang(arah, rata) {
   if (arah === 'rendah') return rata >= 7 ? 'buruk' : rata >= 4.5 ? 'waspada' : '';
   return rata <= 4 ? 'buruk' : rata <= 6.5 ? 'waspada' : '';
@@ -171,8 +209,15 @@ function kelasBatang(arah, rata) {
 const batang = (nama, nilai, maks, ket, kelas) =>
   `<div class="batang"><span>${esc(nama)}</span><span><i class="${kelas || ''}" style="width:${maks ? Math.min(nilai / maks * 100, 100) : 0}%"></i></span><span>${esc(ket)}</span></div>`;
 
-const kotakHari = j => '<span class="hari" role="img" aria-label="Progres 7 hari">' +
-  j.hari.map((n, i) => `<i style="--isi:${Math.min(n, 4) * 25}%" title="Hari ${i+1}: ${n}/4"></i>`).join('') + '</span>';
+const kotakHari = j => {
+  const perHari = itemPerHari(j);
+  return '<span class="hari" role="img" aria-label="Progres 7 hari">' +
+    (j.hari || []).map((n, i) => {
+      const isi = Math.min(100, Math.round((Math.min(Number(n) || 0, perHari) / perHari) * 100));
+      return `<i style="--isi:${isi}%" title="Hari ${i+1}: ${Number(n) || 0}/${perHari}"></i>`;
+    }).join('') + '</span>';
+};
+
 const USULAN = [
   [/mengeluh/i, 'Setiap kali ingin mengeluh, berhenti, istighfar, lalu catat satu hal yang masih bisa diperbaiki hari itu.'],
   [/menunda|malas/i, 'Kerjakan hal yang paling sering ditunda selama 15 menit, sebelum membuka HP untuk hal lain.'],
@@ -183,32 +228,69 @@ const USULAN = [
   [/beralasan|menyalah/i, 'Setiap kali muncul alasan, tulis alasan itu, lalu tetap kerjakan bagian terkecilnya hari ini juga.']
 ];
 
+function tugasMentorBerlaku(j) {
+  if (!j || !j.tugasMentor || !j.tugasMentor.teks) return null;
+  const tahap = tahapDari(j);
+  const pekan = Number(j.pekan) || 1;
+  const uLangkah = Number(j.tugasMentor.untukLangkah);
+  const uPekan = Number(j.tugasMentor.untukPekan);
+  // Berlaku untuk pekan saat ini atau pekan berikutnya
+  if (uPekan === pekan + 1 || (uPekan === pekan && uLangkah === tahap)) return j.tugasMentor;
+  return null;
+}
+
 function usulanTugas(p, j) {
-  if (j && j.tugasMentor && j.tugasMentor.teks) return j.tugasMentor;
-  const terburuk = Object.values(p.nilai || {})
-       .flatMap(v => v?.terburuk || [])
-    .sort((a, b) => b.skor - a.skor)[0];
+  const aktif = tugasMentorBerlaku(j);
+  if (aktif) return aktif;
+  const terburuk = Object.entries(p.nilai || {})
+    .flatMap(([id, v]) => (v?.terburuk || []).map(item => ({
+      ...item,
+      parah: MODUL[id]?.[2] === 'tinggi' ? (SKALA_MAKS + 1 - Number(item.skor)) : Number(item.skor)
+    })))
+    .sort((a, b) => b.parah - a.parah)[0];
   const cocok = terburuk && USULAN.find(([pola]) => pola.test(terburuk.label));
   return {
     teks: cocok ? cocok[1] : 'Ulangi komitmen yang sudah dipilih, setiap hari, pada jam yang sama.',
     catatan: terburuk ? `Fokus kita pekan ini: ${terburuk.label}. Kita benahi satu ini dulu.` : ''
   };
 }
+
+function bukaPeserta(hp) {
+  if (!hp) return;
+  $('saring').value = '';
+  $('saringTopik').value = '';
+  $('cari').value = '';
+  tampil();
+  const det = document.querySelector(`#daftar details[data-hp="${CSS.escape(hp)}"]`);
+  if (det) {
+    det.open = true;
+    det.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
 function ringkasan() {
   const hitung = k => data.filter(p => status(p).kode === k).length;
   const f = $('saring').value;
   $('angka').innerHTML = [['', 'Semua peserta', data.length], ...Object.keys(LABEL).map(k => [k, LABEL[k], hitung(k)])]
     .map(([k, t, n]) => `<button data-k="${k}" aria-pressed="${f === k}"><strong>${n}</strong>${t}</button>`).join('');
+
   const menunggu = data.filter(p => status(p).kode === 'naik');
   $('keputusan').innerHTML = menunggu.map(p =>
-    `<div class="antre"><span><b>${esc(p.nama || 'Tanpa nama')}</b><br><span class="redup">${esc(status(p).teks)} · ${esc(topik(program(p).cabang))}</span></span>${wa(p)}</div>`
+    `<div class="antre">
+      <span><b>${esc(p.nama || 'Tanpa nama')}</b><br><span class="redup">${esc(status(p).teks)} · ${esc(topik(program(p).cabang))}</span></span>
+      <span class="antre-aksi"><button class="sekunder" data-buka="${esc(p.hp)}">Lihat &amp; putuskan</button>${wa(p)}</span>
+    </div>`
   ).join('') || 'Tidak ada pengajuan yang menunggu. Tugas pekan berikutnya bisa disiapkan dari daftar peserta di bawah.';
 
   const antre = data.filter(p => status(p).kode === 'sapa')
-    .sort((a, b) => (program(b).gerbang === 'ragu') - (program(a).gerbang === 'ragu') || diam(b) - diam(a));
-  $('antrean').innerHTML = antre.map(p =>
-    `<div class="antre"><span><b>${esc(p.nama || 'Tanpa nama')}</b><br><span class="redup">${esc(status(p).teks)} · ${esc(topik(program(p).cabang))} · ${langkah(program(p))}/28</span></span>${wa(p)}</div>`
-  ).join('') || 'Tidak ada yang perlu disapa saat ini.';
+    .sort((a, b) => (program(b)?.gerbang === 'ragu') - (program(a)?.gerbang === 'ragu') || (diam(b) || 0) - (diam(a) || 0));
+  $('antrean').innerHTML = antre.map(p => {
+    const j = program(p);
+    return `<div class="antre">
+      <span><b>${esc(p.nama || 'Tanpa nama')}</b><br><span class="redup">${esc(status(p).teks)} · ${esc(topik(j?.cabang))} · ${langkah(j)}/${totalPekan(j)}</span></span>
+      <span class="antre-aksi">${wa(p)}</span>
+    </div>`;
+  }).join('') || 'Tidak ada yang perlu disapa saat ini.';
 
   $('gModul').innerHTML = Object.entries(MODUL).map(([id, m]) => {
     const a = data.map(p => (p.nilai || {})[id]).filter(Boolean);
@@ -219,7 +301,7 @@ function ringkasan() {
 
   const aktif = data.map(program).filter(Boolean);
   $('gHari').innerHTML = [0,1,2,3,4,5,6].map(i => {
-    const n = aktif.filter(j => j.hari[i] > 0).length;
+    const n = aktif.filter(j => (j.hari || [])[i] > 0).length;
     return batang('Hari ' + (i + 1), n, aktif.length, `${n}/${aktif.length}`);
   }).join('');
 
@@ -234,11 +316,16 @@ function terpilih() {
   const bobot = { naik:0, sapa:1, jalan:2, belum:3, selesai:4 };
   const urut = {
     prioritas: (a, b) => bobot[status(a).kode] - bobot[status(b).kode] || (diam(b) || 0) - (diam(a) || 0),
-    nama: (a, b) => String(a.nama).localeCompare(String(b.nama), 'id'),
-    baru: (a, b) => new Date(b.update || 0) - new Date(a.update || 0),
-    progres: (a, b) => langkah(program(b)) - langkah(program(a))
+    nama: (a, b) => String(a.nama || '').localeCompare(String(b.nama || ''), 'id'),
+    baru: (a, b) => (Date.parse(b.update) || 0) - (Date.parse(a.update) || 0),
+    progres: (a, b) => {
+      const ja = program(a), jb = program(b);
+      const pa = ja ? langkah(ja) / totalPekan(ja) : -1;
+      const pb = jb ? langkah(jb) / totalPekan(jb) : -1;
+      return pb - pa;
+    }
   };
-  return data.filter(p => (p.nama + ' ' + p.hp).toLowerCase().includes(q)
+  return data.filter(p => ((p.nama || '') + ' ' + (p.hp || '')).toLowerCase().includes(q)
       && (!f || status(p).kode === f)
       && (!t || (program(p) && topik(program(p).cabang) === t)))
     .sort(urut[$('urut').value]);
@@ -268,9 +355,10 @@ function daftar() {
     const riwayat = (p.jalan || []).map((r, i) => {
       const jawab = Object.values(r.jawaban || {})
         .flatMap(v => Array.isArray(v) ? v : [v]).filter(Boolean);
+      const totalR = totalPekan(r);
       return `<div class="riwayat">
         <b>${i === 0 ? 'Program saat ini' : 'Program sebelumnya'}: ${esc(topik(r.cabang))}</b>, mulai ${tgl(r.mulai)}<br>
-        ${kotakHari(r)} <span class="redup">${langkah(r)}/28 langkah</span><br>
+        ${kotakHari(r)} <span class="redup">${langkah(r)}/${totalR} langkah (Langkah ${tahapDari(r)}, pekan ${r.pekan || 1})</span><br>
         Komitmen: ${esc(r.komitmen || '-')}
         ${r.gerbang ? `<br>Status gerbang: ${esc(r.gerbang)}` : ''}
         ${jawab.length ? `<ul class="jawaban">${jawab.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
@@ -285,12 +373,15 @@ function daftar() {
         <span class="redup">${relatif(p.update)}</span>
       </summary>
       <p><span class="redup">${esc(p.hp)}${p.alamat ? ' · ' + esc(p.alamat) : ''} · terakhir disimpan ${tgl(p.update)}</span> ${wa(p)}</p>
-           <button class="sekunder" data-reset="${esc(p.hp)}">Buat kode reset PIN</button>
+      <button class="sekunder" data-reset="${esc(p.hp)}">Buat kode reset PIN</button>
       ${skor}${fakta}${riwayat}
-      ${j ? (() => { const u = usulanTugas(p, j); return `
+      ${j ? (() => {
+        const u = usulanTugas(p, j);
+        const sudahAda = Boolean(tugasMentorBerlaku(j));
+        return `
       <div class="tugas">
         <b>Tugas pekan berikutnya</b>
-        <span class="redup">Satu tugas yang sama, diulang setiap hari. Usulan di bawah ini dari sistem, ubah seperlunya.</span>
+        <span class="redup">Satu tugas yang sama, diulang setiap hari. ${sudahAda ? 'Menampilkan tugas yang sudah disimpan.' : 'Usulan di bawah ini dari sistem, ubah seperlunya.'}</span>
         <label>Tugas</label>
         <textarea data-tugas="${esc(p.hp)}">${esc(draf['tugas|' + p.hp] ?? u.teks)}</textarea>
         <label>Pesan untuk peserta</label>
@@ -299,7 +390,6 @@ function daftar() {
           ${s.kode === 'naik' ? `<button data-aksi="disetujui" data-hp="${esc(p.hp)}">Setujui naik + kirim tugas</button>
           <button class="sekunder" data-aksi="ulang" data-hp="${esc(p.hp)}">Minta ulangi + kirim tugas</button>` : ''}
           <button class="sekunder" data-aksi="tugas" data-hp="${esc(p.hp)}">Simpan tugas saja</button>
-                    <button class="sekunder" data-reset="${esc(p.hp)}">Buat kode reset PIN</button>          
         </div>
       </div>`; })() : ''}
     </details>`;
@@ -316,34 +406,41 @@ function isiTopik() {
 }
 
 function unduh() {
-  const sel = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-  const baris = [['Nama', 'HP', 'Alamat', 'Status', 'Keterangan', 'Topik', 'Langkah (dari 28)', 'Komitmen', 'Terakhir disimpan',
+  const sel = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+  const baris = [['Nama', 'HP', 'Alamat', 'Status', 'Keterangan', 'Topik', 'Langkah (1-4)', 'Pekan', 'Selesai', 'Total', 'Capaian %', 'Komitmen', 'Terakhir disimpan',
     ...Object.values(MODUL).map(m => m[0]), ...Object.values(MODUL).map(m => 'Prioritas ' + m[0]), 'Terbawa fakta']];
   terpilih().forEach(p => {
     const s = status(p), j = program(p);
-    baris.push([p.nama, p.hp, p.alamat || '', LABEL[s.kode], s.teks, j ? topik(j.cabang) : '', langkah(j), j ? j.komitmen : '', tgl(p.update),
+    const n = j ? langkah(j) : '';
+    const tot = j ? totalPekan(j) : '';
+    const pct = j && tot ? Math.round((n / tot) * 100) + '%' : '';
+    baris.push([p.nama, p.hp, p.alamat || '', LABEL[s.kode], s.teks, j ? topik(j.cabang) : '', j ? tahapDari(j) : '', j ? (j.pekan || 1) : '', n, tot, pct, j ? j.komitmen : '', tgl(p.update),
       ...Object.keys(MODUL).map(id => (p.nilai || {})[id] ? p.nilai[id].rata.toFixed(2).replace('.', ',') : ''),
       ...Object.keys(MODUL).map(id => ((p.nilai || {})[id]?.terburuk || []).map(x => x.label + ' (' + x.skor + ')').join(', ')),
       (p.fakta || []).join(', ')]);
   });
+  const url = URL.createObjectURL(new Blob(['\ufeff' + baris.map(b => b.map(sel).join(';')).join('\r\n')], { type:'text/csv;charset=utf-8' }));
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob(['\ufeff' + baris.map(b => b.map(sel).join(';')).join('\r\n')], { type:'text/csv;charset=utf-8' }));
+  a.href = url;
   a.download = 'pantauan-peserta.csv';
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(a.href);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 async function muat() {
   const k = kunci || $('kunci').value.trim();
-  if (!k) { $('pesan').textContent = 'Isi kunci mentor dulu.'; return; }
+  if (!k) { $('pesan').textContent = 'Isi kunci mentor dulu.'; return false; }
   $('pesan').textContent = 'Memuat data…';
   $('buka').disabled = $('segar').disabled = true;
   try {
     const res = await fetch(API, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({ action:'mentor', key:k }) });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
     const r = await res.json();
-    if (!r.ok) { $('pesan').textContent = r.error; return; }
+    if (!r.ok) { $('pesan').textContent = r.error || 'Gagal memuat data.'; return false; }
     kunci = k;
-    data = r.peserta;
+    data = Array.isArray(r.peserta) ? r.peserta : [];
     $('kunci').value = '';
     $('pesan').textContent = '';
     $('masuk').hidden = true;
@@ -356,30 +453,56 @@ async function muat() {
   } catch (e) {
     console.error(e);
     $('pesan').textContent = 'Gagal memuat data. Periksa internet lalu coba lagi.';
+    return false;
   } finally {
     $('buka').disabled = $('segar').disabled = false;
   }
 }
+
 async function kirimKeputusan(hp, keputusan, tombol) {
-  const teks = document.querySelector(`[data-tugas="${CSS.escape(hp)}"]`).value.trim();
-  const catatan = document.querySelector(`[data-catatan="${CSS.escape(hp)}"]`).value.trim();
-  if (!teks) { $('pesan').textContent = 'Tugasnya masih kosong.'; return; }
+  const teksEl = document.querySelector(`[data-tugas="${CSS.escape(hp)}"]`);
+  const catatanEl = document.querySelector(`[data-catatan="${CSS.escape(hp)}"]`);
+  const teks = teksEl ? teksEl.value.trim() : '';
+  const catatan = catatanEl ? catatanEl.value.trim() : '';
+  if (!teks) {
+    $('pesan').textContent = 'Tugasnya masih kosong.';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
   tombol.disabled = true;
   $('pesan').textContent = 'Mengirim…';
   try {
-    const res = await fetch(API, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
-      body: JSON.stringify({ action:'mentorTugas', key:kunci, hp, keputusan, tugas:teks, catatan }) });
+    const res = await fetch(API, {
+      method:'POST',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({ action:'mentorTugas', key:kunci, hp, keputusan, tugas:teks, catatan })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
     const r = await res.json();
-    if (!r.ok) { $('pesan').textContent = r.error || 'Gagal mengirim.'; tombol.disabled = false; return; }
+    if (!r.ok) {
+      $('pesan').textContent = r.error || 'Gagal mengirim.';
+      tombol.disabled = false;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     delete draf['tugas|' + hp];
     delete draf['catatan|' + hp];
-    if (await muat()) $('pesan').textContent = 'Terkirim.';
+    if (await muat()) {
+      $('pesan').textContent = 'Terkirim.';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   } catch (e) {
     console.error(e);
     $('pesan').textContent = 'Gagal mengirim. Periksa internet lalu coba lagi.';
     tombol.disabled = false;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 }
+
+$('keputusan').addEventListener('click', e => {
+  const b = e.target.closest('button[data-buka]');
+  if (b) bukaPeserta(b.dataset.buka);
+});
 
 $('daftar').addEventListener('click', async e => {
   const b = e.target.closest('button[data-aksi]');
@@ -390,8 +513,12 @@ $('daftar').addEventListener('click', async e => {
   if (!confirm('Buat kode reset PIN untuk peserta ini? Pastikan yang meminta memang pemilik nomornya.')) return;
   r.disabled = true;
   try {
-    const res = await fetch(API, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
-      body: JSON.stringify({ action:'mentorResetPin', key:kunci, hp:r.dataset.reset }) });
+    const res = await fetch(API, {
+      method:'POST',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({ action:'mentorResetPin', key:kunci, hp:r.dataset.reset })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
     const hasil = await res.json();
     if (!hasil.ok) { $('pesan').textContent = hasil.error || 'Gagal membuat kode reset.'; return; }
     $('pesan').textContent = 'Kode reset: ' + hasil.kode + ' — kirim ke peserta lewat WhatsApp. Berlaku 1 jam.';
@@ -403,6 +530,7 @@ $('daftar').addEventListener('click', async e => {
     r.disabled = false;
   }
 });
+
 $('daftar').addEventListener('input', e => {
   const d = e.target.dataset;
   if (d.tugas !== undefined) draf['tugas|' + d.tugas] = e.target.value;
